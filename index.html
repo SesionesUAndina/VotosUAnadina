@@ -3,193 +3,219 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Votación · Asamblea Universitaria</title>
-<link href="https://fonts.googleapis.com/css2?family=Public+Sans:wght@400;600;800&display=swap" rel="stylesheet">
+<title>Sistema de elecciones · Universidad Andina del Cusco</title>
+<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@400;500;600;700&display=swap" rel="stylesheet">
 <style>
-:root{--bg:#eef2f6;--ink:#14213d;--mut:#5b677a;--card:#fff;--line:#d3dbe6;--si:#1f7a5c;--no:#b3363f;--abs:#7a6a2b;--pri:#14213d}
-*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 "Public Sans",system-ui,sans-serif}
-main{max-width:980px;margin:0 auto;padding:28px 18px 60px}
-h1{font-size:clamp(26px,5vw,40px);margin:0 0 6px;font-weight:800;letter-spacing:-.02em}h2{margin:0 0 10px;font-size:20px}
-.mut{color:var(--mut)}.card{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:20px;margin:14px 0}
-.grid{display:grid;gap:14px;grid-template-columns:repeat(auto-fit,minmax(260px,1fr))}
-button,.btn{font:inherit;font-weight:600;border:0;border-radius:8px;padding:12px 18px;background:var(--pri);color:#fff;cursor:pointer;text-decoration:none;display:inline-block}
-button.alt{background:#fff;color:var(--ink);border:1px solid var(--line)}button:disabled{opacity:.45;cursor:default}
-button:focus-visible,input:focus-visible,textarea:focus-visible{outline:3px solid #6b8cff;outline-offset:2px}
-input,textarea{font:inherit;width:100%;padding:10px 12px;border:1px solid var(--line);border-radius:8px;background:#fff}
-label{display:block;font-weight:600;margin:12px 0 4px}.row{display:flex;gap:10px;flex-wrap:wrap;align-items:center}
-.home-opt{text-align:left;padding:26px;font-size:20px;border-radius:10px}.home-opt small{display:block;font-weight:400;opacity:.8;margin-top:6px;font-size:15px}
-.code{font-size:clamp(40px,9vw,72px);font-weight:800;letter-spacing:.14em}
-.big{font-size:clamp(64px,16vw,170px);font-weight:800;line-height:1;text-align:center;margin:30px 0 10px}
-.vote{display:grid;gap:12px;margin-top:18px}.vote button{font-size:26px;padding:26px}
-.b-si{background:var(--si)}.b-no{background:var(--no)}.b-abs{background:var(--abs)}
-.cols{display:grid;gap:14px;grid-template-columns:repeat(auto-fit,minmax(250px,1fr))}
-.col{background:#fff;border-radius:10px;border-top:8px solid;padding:18px;min-height:200px}
-.col.si{border-color:var(--si)}.col.no{border-color:var(--no)}.col.abs{border-color:var(--abs)}
-.col .n{font-size:clamp(48px,9vw,96px);font-weight:800;line-height:1}.col ul{list-style:none;padding:0;margin:12px 0 0;font-size:clamp(16px,2vw,24px)}.col li{padding:5px 0;border-bottom:1px solid var(--line)}
-.tv{max-width:1500px}.q{font-size:clamp(22px,3.4vw,44px);font-weight:800;line-height:1.15}.ctx{font-size:clamp(16px,2vw,24px);color:var(--mut)}
-.pill{display:inline-block;padding:3px 10px;border-radius:99px;background:#dfe6f0;font-size:14px;font-weight:600}.pill.open{background:#cfeee3;color:#145c43}
-.err{color:var(--no);font-weight:600}.center{text-align:center}
+/* Paleta del Manual de Marca UAC: Azul #1C4378, Celeste #00CDFF, Esmeralda #60EFD0, Amarillo #FFDE53, Naranja #FF613E, Morado #9056FF, Lila #CD2E6C */
+:root{--az:#1C4378;--ce:#00CDFF;--es:#60EFD0;--am:#FFDE53;--na:#FF613E;--li:#CD2E6C;--bg:#F3F6FA;--ink:#102440;--mut:#5C6B80;--line:#D5DDE8}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 "Space Grotesk",system-ui,sans-serif}
+.top{background:var(--az);color:#fff;display:flex;justify-content:space-between;align-items:center;gap:12px;padding:0 24px;height:56px;border-bottom:4px solid var(--ce)}
+.top span{opacity:.8;font-size:14px}.wrap{max-width:1040px;margin:0 auto;padding:26px 18px 60px}
+h1{font-size:clamp(24px,4.5vw,36px);margin:0 0 6px;font-weight:700;letter-spacing:-.02em;color:var(--az)}h2{font-size:19px;margin:0 0 10px;color:var(--az)}h3{font-size:15px;margin:10px 0 6px}
+.mut{color:var(--mut)}.card{background:#fff;border:1px solid var(--line);border-radius:8px;padding:20px;margin:14px 0}
+.grid{display:grid;gap:14px;grid-template-columns:repeat(auto-fit,minmax(260px,1fr))}.row{display:flex;gap:10px;flex-wrap:wrap;align-items:center}
+button{font:inherit;font-weight:600;border:0;border-radius:6px;padding:11px 18px;background:var(--az);color:#fff;cursor:pointer}
+button.alt{background:#fff;color:var(--az);border:1px solid var(--az)}button:disabled{opacity:.4;cursor:default}
+button:focus-visible,input:focus-visible,textarea:focus-visible{outline:3px solid var(--ce);outline-offset:2px}
+input,textarea{font:inherit;width:100%;padding:10px 12px;border:1px solid var(--line);border-radius:6px;background:#fff}label{display:block;font-weight:600;margin:12px 0 4px}
+.opt{text-align:left;padding:22px;font-size:20px;border-radius:8px;border-left:8px solid var(--ce)}.opt.b{border-left-color:var(--li)}.opt small{display:block;font-weight:400;opacity:.85;font-size:14px;margin-top:6px}
+.code{font-size:clamp(38px,8vw,64px);font-weight:700;letter-spacing:.14em;color:var(--az)}
+.pill{padding:3px 12px;border-radius:99px;background:#E2E9F2;font-size:13px;font-weight:600}.pill.open{background:var(--es);color:#0b3b32}.pill.closed{background:var(--am);color:#3d3300}
+table{width:100%;border-collapse:collapse;font-size:14px}th,td{text-align:left;padding:7px 8px;border-bottom:1px solid var(--line)}tr.h{cursor:pointer}tr.h:hover{background:#EAF1FA}
+.two{display:grid;gap:18px;grid-template-columns:2fr 1fr}@media(max-width:760px){.two{grid-template-columns:1fr}}ul.pl{margin:0;padding-left:18px;font-size:14px}
+.err{color:var(--li);font-weight:600}.center{text-align:center}.q{font-size:clamp(22px,3.6vw,40px);font-weight:700;line-height:1.15;color:var(--az)}.ctx{font-size:clamp(16px,2vw,22px);color:var(--mut);margin-top:6px}
+.hello{font-size:15px;color:var(--mut);margin-bottom:4px}.vote{display:grid;gap:12px;margin-top:22px}.vote button{font-size:26px;padding:26px;border-radius:8px}
+.b-si{background:var(--es);color:#0b3b32}.b-no{background:var(--li)}.b-abs{background:var(--am);color:#3d3300}
+.thanks{padding:50px 10px}.thanks h1{font-size:clamp(28px,6vw,48px)}
+/* Pantalla pública */
+body.tv{background:var(--az);color:#fff;height:100vh;overflow:hidden}body.tv .top{background:#13335c}body.tv .wrap{max-width:none;height:calc(100vh - 56px);display:flex;flex-direction:column;padding:22px 34px}
+body.tv .q{color:#fff}body.tv .ctx{color:#BFD3EE}
+.bar{margin:14px 0 10px}.bar .t{display:flex;justify-content:space-between;font-size:clamp(15px,1.8vw,22px);margin-bottom:6px}.bar .tr{height:16px;background:#ffffff26;border-radius:8px;overflow:hidden}.bar .f{height:100%;background:var(--ce);transition:width .5s}
+.big{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center}.big b{font-size:clamp(90px,22vw,260px);line-height:1;font-weight:700}.big span{font-size:clamp(22px,3vw,40px);color:#BFD3EE}
+.cols{flex:1;min-height:0;display:grid;grid-template-columns:repeat(3,1fr);gap:16px;margin-top:6px}
+.col{background:#fff;color:var(--ink);border-radius:8px;border-top:10px solid;padding:16px 18px;display:flex;flex-direction:column;min-height:0}.col.si{border-color:var(--es)}.col.no{border-color:var(--li)}.col.abs{border-color:var(--am)}
+.col h2{margin:0;font-size:clamp(18px,2.2vw,28px)}.col .n{font-size:clamp(44px,7vw,92px);font-weight:700;line-height:1;color:var(--az)}
+.col ul{list-style:none;margin:10px 0 0;padding:0;flex:1;min-height:0;overflow:hidden;column-fill:auto;column-gap:18px}.col li{padding:2px 0;border-bottom:1px solid var(--line);break-inside:avoid;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 </style>
 </head>
 <body>
-<main id="app"></main>
+<div id="app"></div>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
 <script type="module">
 import {initializeApp} from "https://www.gstatic.com/firebasejs/10.12.0/firebase-app.js";
 import {getAuth,GoogleAuthProvider,signInWithPopup,signOut,onAuthStateChanged} from "https://www.gstatic.com/firebasejs/10.12.0/firebase-auth.js";
 import {getFirestore,doc,collection,setDoc,getDoc,updateDoc,onSnapshot,writeBatch,increment,serverTimestamp} from "https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore.js";
 
-/* 1) PEGA AQUÍ LA CONFIGURACIÓN DE TU PROYECTO FIREBASE */
 const firebaseConfig={apiKey:"AIzaSyCQ8N-_5a-BwTUsO7ShEjkXyXxMpktjwrw",authDomain:"votosuandina.firebaseapp.com",projectId:"votosuandina",storageBucket:"votosuandina.firebasestorage.app",messagingSenderId:"16709609895",appId:"1:16709609895:web:10f052cfaa495e16466e82"};
-
 const app=initializeApp(firebaseConfig),auth=getAuth(app),db=getFirestore(app);
 const $=s=>document.querySelector(s),root=$('#app');
 const esc=t=>String(t??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-const LABEL={si:'Sí',no:'No',abs:'Abstención'};
-const sRef=c=>doc(db,'sessions',c),tRef=c=>doc(db,'sessions',c,'private','tally');
-let unsubs=[],user=null,authReady=false;
-const clear=()=>{unsubs.forEach(u=>u());unsubs=[]};
+const LABEL={si:'Sí',no:'No',abs:'Abstención'},UP=t=>String(t||'').toUpperCase();
+const sRef=c=>doc(db,'sessions',c),tRef=c=>doc(db,'sessions',c,'private','tally'),aRef=c=>doc(db,'sessions',c,'private','allowed');
+const fmt=t=>t?.toDate?t.toDate().toLocaleString('es-PE',{day:'2-digit',month:'2-digit',year:'numeric',hour:'2-digit',minute:'2-digit',second:'2-digit',hour12:false}):'…';
+const ms=r=>r.at?.toMillis?.()??9e15;
 const base=()=>location.href.split('#')[0];
 const newCode=()=>{const a='ABCDEFGHJKLMNPQRSTUVWXYZ23456789';return Array.from({length:6},()=>a[Math.floor(Math.random()*a.length)]).join('')};
-const login=()=>signInWithPopup(auth,new GoogleAuthProvider());
+let unsubs=[],timers=[],user=null,authReady=false,admCache={};
+const clear=()=>{unsubs.forEach(u=>u());timers.forEach(clearTimeout);unsubs=[];timers=[]};
+const shell=(inner,cls='')=>{document.body.className=cls;root.innerHTML=`<header class="top"><b>Universidad Andina del Cusco</b><span>Sistema de elecciones</span></header><div class="wrap">${inner}</div>`};
+window.login=()=>signInWithPopup(auth,new GoogleAuthProvider());
+window.logout=()=>signOut(auth).then(()=>location.hash='#/');
+window.go=k=>{const c=$('#cd').value.trim().toUpperCase();if(c)location.hash=`#/${k}/${c}`};
+window.mk=mode=>createSession(mode);
 onAuthStateChanged(auth,u=>{user=u;authReady=true;route()});
 window.addEventListener('hashchange',route);
-
-async function checkAdmin(){ // admin = existe el documento admins/{su correo}
-  try{const d=await getDoc(doc(db,'admins',user.email));return d.exists()}catch{return false}}
+window.addEventListener('resize',()=>fit());
 
 function route(){
-  clear();window.__admin=undefined;
-  const [,p,a]=location.hash.split('/');
-  if(p==='nuevo')return adminNew(a);
-  if(p==='admin')return adminPanel(a);
-  if(p==='tv')return tv(a);
-  if(p==='v')return voteSecret(a);
-  if(p==='c')return voteAccount(a);
+  clear();const [,p,a]=location.hash.split('/');
+  if(p==='admin')return a?adminSession(a):adminHome();
+  if(p==='tv')return tv(a);if(p==='v')return voteSecret(a);if(p==='c')return voteAccount(a);
   home();
 }
 
 /* ---------- INICIO ---------- */
 function home(){
-  root.innerHTML=`<h1>Votación de la Asamblea Universitaria</h1><p class="mut">Elige el tipo de votación. Solo el administrador puede crearla.</p>
-  <div class="grid">
-   <button class="home-opt" onclick="location.hash='#/nuevo/secret'">Voto secreto<small>Una sola tablet o laptop. La pantalla pública muestra el conteo y, al final, el resultado.</small></button>
-   <button class="home-opt" onclick="location.hash='#/nuevo/account'">Voto con cuenta institucional<small>Cada asambleísta vota desde su celular con su cuenta. Dashboard con nombres u oculto.</small></button>
-  </div>
-  <div class="card"><h2>Entrar con un código</h2><div class="row"><input id="cd" maxlength="6" placeholder="Código de 6 caracteres" style="max-width:260px;text-transform:uppercase">
-   <button onclick="go('tv')">Ver pantalla pública</button><button class="alt" onclick="go('c')">Votar con mi cuenta</button><button class="alt" onclick="go('v')">Votar (voto secreto)</button></div></div>`;
+  shell(`<h1>Sistema de elecciones</h1><p class="mut">Votaciones de la Asamblea Universitaria y del Consejo Universitario.</p>
+  <div class="grid"><button class="opt" onclick="location.hash='#/admin'">Panel de administración<small>Para crear y controlar las votaciones. Requiere iniciar sesión.</small></button>
+  <div class="card" style="margin:0"><h2>Entrar con un código</h2><input id="cd" maxlength="6" placeholder="Código de 6 caracteres" style="text-transform:uppercase;margin-bottom:10px">
+  <div class="row"><button onclick="go('tv')">Pantalla pública</button><button class="alt" onclick="go('c')">Votar con mi cuenta</button><button class="alt" onclick="go('v')">Tablet de voto secreto</button></div></div></div>`);
 }
-window.go=k=>{const c=$('#cd').value.trim().toUpperCase();if(c)location.hash=`#/${k}/${c}`};
 
-/* ---------- ADMIN ---------- */
+/* ---------- ADMINISTRADOR ---------- */
 async function needAdmin(){
-  if(!authReady){root.innerHTML='<p class="mut">Cargando…</p>';return false}
-  if(!user){root.innerHTML=`<h1>Acceso del administrador</h1><button onclick="login()">Entrar con Google</button>`;window.login=login;return false}
-  if(!(await checkAdmin())){root.innerHTML=`<h1>Sin permiso</h1><p>La cuenta <b>${esc(user.email)}</b> no es administradora.</p><button class="alt" onclick="logout()">Cambiar de cuenta</button>`;window.logout=()=>signOut(auth);return false}
+  if(!authReady){shell('<p class="mut">Cargando…</p>');return false}
+  if(!user){shell(`<h1>Acceso del administrador</h1><p class="mut">Inicia sesión con tu cuenta institucional.</p><button onclick="login()">Entrar con Google</button>`);return false}
+  if(admCache[user.email]===undefined)admCache[user.email]=await getDoc(doc(db,'admins',user.email)).then(d=>d.exists()).catch(()=>false);
+  if(!admCache[user.email]){shell(`<h1>Sin permiso</h1><p>La cuenta <b>${esc(user.email)}</b> no es administradora.</p><button class="alt" onclick="logout()">Cambiar de cuenta</button>`);return false}
   return true}
 
-async function adminNew(mode){
-  if(!(await needAdmin()))return;
+async function createSession(mode){
   const code=newCode();
-  await setDoc(sRef(code),{mode,question:'',context:'',status:'draft',revealed:false,hideNames:false,allowed:[],total:0,createdAt:serverTimestamp()});
-  await setDoc(tRef(code),{si:0,no:0,abs:0});
+  await setDoc(sRef(code),{mode,question:'',context:'',status:'draft',revealed:false,hideNames:false,expected:0,total:0,createdAt:serverTimestamp()});
+  await setDoc(tRef(code),{si:0,no:0,abs:0});await setDoc(aRef(code),{emails:[]});
   location.hash=`#/admin/${code}`;
 }
 
-async function adminPanel(code){
+async function adminHome(){
   if(!(await needAdmin()))return;
-  unsubs.push(onSnapshot(sRef(code),snap=>{
-    if(!snap.exists()){root.innerHTML='<p class="err">Sesión no encontrada.</p>';return}
-    const s=snap.data(),acc=s.mode==='account';
-    const vlink=`${base()}#/${acc?'c':'v'}/${code}`,tvlink=`${base()}#/tv/${code}`;
-    const keep=['q','x','em'].map(i=>[i,$('#'+i)?.value]);
-    root.innerHTML=`<div class="row"><h1 style="flex:1">Panel · ${acc?'Voto con cuenta institucional':'Voto secreto'}</h1><span class="pill ${s.status}">${{draft:'Borrador',open:'Votación abierta',closed:'Votación cerrada'}[s.status]}</span></div>
-    <div class="card"><div class="mut">Código de la sesión</div><div class="code">${code}</div>
-      <p>Pantalla pública: <a href="${tvlink}" target="_blank">${tvlink}</a><br>${acc?'Enlace para asambleístas':'Enlace de la tablet de votación'}: <a href="${vlink}" target="_blank">${vlink}</a></p>
-      <div id="qr"></div><p class="mut">El QR lleva a ${acc?'la votación de los asambleístas':'la tablet de votación'}.</p></div>
-    <div class="card"><label for="q">Pregunta de la votación</label><input id="q" value="${esc(s.question)}">
-      <label for="x">Contexto (opcional)</label><textarea id="x" rows="3">${esc(s.context)}</textarea>
-      ${acc?`<label for="em">Cuentas autorizadas (una por línea)</label><textarea id="em" rows="6" placeholder="nombre@universidad.edu">${esc((s.allowed||[]).join('\n'))}</textarea>
-      <label class="row" style="font-weight:400"><input type="checkbox" id="hn" style="width:auto" ${s.hideNames?'checked':''} ${s.status!=='draft'?'disabled':''}> Ocultar nombres (voto con cuenta, dashboard secreto). Solo se puede cambiar antes de abrir.</label>`:''}
-      <div class="row" style="margin-top:14px"><button id="sv">Guardar</button></div></div>
-    <div class="card"><h2>Control · ${s.total} voto${s.total===1?'':'s'}</h2><div class="row">
-      <button id="op" ${s.status==='open'?'disabled':''}>Abrir votación</button>
-      <button id="cl" class="alt" ${s.status!=='open'?'disabled':''}>Cerrar votación</button>
-      ${acc?'':`<button id="rv" ${s.status!=='closed'||s.revealed?'disabled':''}>Mostrar resultados en pantalla</button>`}
-      <button id="ex" class="alt" onclick="location.hash='#/'">Salir</button></div></div>`;
-    keep.forEach(([i,v])=>{if(v!=null&&document.activeElement?.id===i)$('#'+i).value=v});
-    new QRCode($('#qr'),{text:vlink,width:180,height:180});
-    const patch=o=>updateDoc(sRef(code),o);
-    $('#sv').onclick=()=>patch({question:$('#q').value.trim(),context:$('#x').value.trim(),
-      ...(acc?{allowed:$('#em').value.split(/[\s,;]+/).map(e=>e.toLowerCase()).filter(Boolean),...(s.status==='draft'?{hideNames:$('#hn').checked}:{})}:{})});
-    $('#op').onclick=()=>patch({status:'open'});$('#cl').onclick=()=>patch({status:'closed'});
-    if($('#rv'))$('#rv').onclick=()=>patch({revealed:true});
+  shell(`<div class="row"><h1 style="flex:1">Panel principal</h1><span class="mut">${esc(user.email)}</span><button class="alt" onclick="logout()">Salir</button></div>
+  <div class="grid"><button class="opt" onclick="mk('secret')">Nueva votación secreta<small>Una tablet compartida; la pantalla pública muestra el conteo y luego el resultado.</small></button>
+  <button class="opt b" onclick="mk('account')">Nueva votación con cuenta institucional<small>Cada asambleísta vota desde su celular; dashboard con nombres u oculto.</small></button></div>
+  <div class="card"><h2>Historial de votaciones</h2><div id="hist" class="mut">Cargando…</div></div>`);
+  unsubs.push(onSnapshot(collection(db,'sessions'),q=>{
+    const r=q.docs.map(d=>({id:d.id,...d.data()})).sort((a,b)=>(b.createdAt?.toMillis?.()??9e15)-(a.createdAt?.toMillis?.()??9e15));
+    $('#hist').innerHTML=r.length?`<table><tr><th>Código</th><th>Tipo</th><th>Pregunta</th><th>Estado</th><th>Votos</th><th>Creada</th></tr>${r.map(s=>`<tr class="h" onclick="location.hash='#/admin/${s.id}'"><td><b>${s.id}</b></td><td>${s.mode==='account'?'Con cuenta':'Secreto'}</td><td>${esc(s.question)||'<i>Sin pregunta</i>'}</td><td>${{draft:'Borrador',open:'Abierta',closed:'Cerrada'}[s.status]}</td><td>${s.total}</td><td>${fmt(s.createdAt)}</td></tr>`).join('')}</table>`:'Aún no hay votaciones.';
   }));
 }
 
+async function adminSession(code){
+  if(!(await needAdmin()))return;
+  let s=null,emails=null,rows=[],built=false;
+  const upd=()=>{if(!s||emails===null)return;if(!built)build();fill()};
+  const acc=()=>s.mode==='account';
+  const patch=o=>updateDoc(sRef(code),o);
+  function build(){
+    built=true;const vlink=`${base()}#/${acc()?'c':'v'}/${code}`,tvlink=`${base()}#/tv/${code}`;
+    shell(`<div class="row"><button class="alt" onclick="location.hash='#/admin'">← Panel</button><h1 style="flex:1;margin:0">${acc()?'Voto con cuenta institucional':'Voto secreto'}</h1><span id="pill" class="pill"></span></div>
+    <div class="card"><div class="mut">Código de la sesión</div><div class="code">${code}</div>
+     <p>Pantalla pública: <a href="${tvlink}" target="_blank">${tvlink}</a><br>${acc()?'Enlace para asambleístas':'Enlace de la tablet'}: <a href="${vlink}" target="_blank">${vlink}</a></p><div id="qr"></div></div>
+    <div class="card"><label for="q">Pregunta de la votación</label><input id="q" value="${esc(s.question)}">
+     <label for="x">Contexto (opcional)</label><textarea id="x" rows="3">${esc(s.context)}</textarea>
+     ${acc()?`<label for="em">Cuentas autorizadas (una por línea)</label><textarea id="em" rows="6" placeholder="nombre@uandina.edu.pe">${esc(emails.join('\n'))}</textarea>
+      <label class="row" style="font-weight:400"><input type="checkbox" id="hn" style="width:auto" ${s.hideNames?'checked':''}> Ocultar nombres en la pantalla pública (solo editable antes de abrir)</label>`
+     :`<label for="ex">Asambleístas esperados (opcional, muestra una barra de avance)</label><input id="ex" type="number" min="0" value="${s.expected||''}" style="max-width:200px">`}
+     <div class="row" style="margin-top:14px"><button id="sv">Guardar</button><span id="msg" class="mut"></span></div></div>
+    <div class="card" id="ctl"></div><div class="card" id="reg"></div>`);
+    new QRCode($('#qr'),{text:vlink,width:170,height:170});
+    $('#sv').onclick=async()=>{
+      const em=acc()?[...new Set($('#em').value.split(/[\s,;]+/).map(e=>e.toLowerCase()).filter(Boolean))]:[];
+      await patch({question:$('#q').value.trim(),context:$('#x').value.trim(),expected:acc()?em.length:Math.max(0,+$('#ex').value||0),...(acc()&&s.status==='draft'?{hideNames:$('#hn').checked}:{})});
+      if(acc())await setDoc(aRef(code),{emails:em});$('#msg').textContent='Guardado';setTimeout(()=>$('#msg')&&($('#msg').textContent=''),2500)};
+  }
+  function fill(){
+    $('#pill').className='pill '+s.status;$('#pill').textContent={draft:'Borrador',open:'Votación abierta',closed:'Votación cerrada'}[s.status];
+    if($('#hn'))$('#hn').disabled=s.status!=='draft';
+    $('#ctl').innerHTML=`<h2>Control · ${s.total} voto${s.total===1?'':'s'}</h2><div class="row"><button id="op" ${s.status==='open'?'disabled':''}>Abrir votación</button><button id="cl" class="alt" ${s.status!=='open'?'disabled':''}>Cerrar votación</button>${acc()?'':`<button id="rv" ${s.status!=='closed'||s.revealed?'disabled':''}>Mostrar resultados en pantalla</button>`}</div>`;
+    $('#op').onclick=()=>patch({status:'open'});$('#cl').onclick=()=>patch({status:'closed'});if($('#rv'))$('#rv').onclick=()=>patch({revealed:true});
+    const r=[...rows].sort((a,b)=>ms(a)-ms(b));
+    if(acc()){
+      const ve=new Set(r.map(x=>x.email)),falt=emails.filter(e=>!ve.has(e));
+      $('#reg').innerHTML=`<h2>Registro · votaron ${r.length} de ${emails.length} · faltan ${falt.length}</h2><div class="two"><div><h3>Ya votaron</h3>${r.length?`<table><tr><th>Nombre</th><th>Cuenta</th><th>Fecha y hora</th>${s.hideNames?'':'<th>Voto</th>'}</tr>${r.map(x=>`<tr><td>${esc(UP(x.name))}</td><td>${esc(x.email)}</td><td>${fmt(x.at)}</td>${s.hideNames?'':`<td>${LABEL[x.choice]||''}</td>`}</tr>`).join('')}</table>`:'<p class="mut">Nadie ha votado aún.</p>'}</div>
+      <div><h3>Faltan por votar</h3>${falt.length?`<ul class="pl">${falt.map(e=>`<li>${esc(e)}</li>`).join('')}</ul>`:'<p class="mut">No falta nadie.</p>'}</div></div>`;
+    }else{
+      $('#reg').innerHTML=`<h2>Registro de votos · ${r.length}</h2><p class="mut">Solo se guarda la fecha y hora (hora del servidor), nunca la opción elegida.</p>${r.length?`<table><tr><th>N.º</th><th>Fecha y hora</th></tr>${r.map((x,i)=>`<tr><td>${i+1}</td><td>${fmt(x.at)}</td></tr>`).join('')}</table>`:''}`;
+    }
+  }
+  unsubs.push(onSnapshot(sRef(code),d=>{if(!d.exists()){shell('<p class="err">Sesión no encontrada.</p>');return}const first=!s;s=d.data();
+    if(first)unsubs.push(onSnapshot(collection(db,'sessions',code,s.mode==='account'?'votes':'log'),q=>{rows=q.docs.map(x=>x.data());upd()}));upd()}));
+  unsubs.push(onSnapshot(aRef(code),d=>{emails=d.data()?.emails||[];upd()}));
+}
+
 /* ---------- PANTALLA PÚBLICA ---------- */
+function fit(){document.querySelectorAll('.col ul').forEach(u=>{
+  for(const n of [1,2,3])for(let f=30;f>=(n<3?13:8);f--){u.style.columnCount=n;u.style.fontSize=f+'px';if(u.scrollHeight<=u.clientHeight+1&&u.scrollWidth<=u.clientWidth+1)return}})}
 function tv(code){
   let s=null,t=null,board=[],unT=null,unB=null;
   const draw=()=>{
-    if(!s){root.innerHTML='<p class="mut">Conectando…</p>';return}
-    const acc=s.mode==='account',show=acc||s.revealed;
-    let body;
-    if(!show){body=`<div class="big">${s.total}</div><div class="center q">${s.total===1?'voto':'votos'}</div>${s.status==='closed'?'<p class="center ctx">Votación cerrada. Esperando resultados…</p>':''}`}
-    else{body=`<div class="cols">${['si','no','abs'].map(k=>`<div class="col ${k}"><h2>${LABEL[k]}</h2><div class="n">${t?.[k]??0}</div>${acc&&!s.hideNames?`<ul>${board.filter(b=>b.choice===k).map(b=>`<li>${esc(b.name)}</li>`).join('')}</ul>`:''}</div>`).join('')}</div>
-      <p class="center ctx">${s.total} voto${s.total===1?'':'s'} en total${acc&&s.hideNames?' · nombres ocultos':''}</p>`}
-    root.className='tv';
-    root.innerHTML=`<div class="q">${esc(s.question)||'Votación'}</div><div class="ctx">${esc(s.context)}</div>${body}`;
+    if(!s){shell('<p>Conectando…</p>','tv');return}
+    const acc=s.mode==='account',show=acc||s.revealed,pct=s.expected>0?Math.min(100,Math.round(s.total/s.expected*100)):null;
+    const bar=pct===null?'':`<div class="bar"><div class="t"><span>Participación: ${s.total} de ${s.expected}</span><b>${pct}%</b></div><div class="tr"><div class="f" style="width:${pct}%"></div></div></div>`;
+    const body=!show?`<div class="big"><b>${s.total}</b><span>${s.total===1?'voto':'votos'}${s.status==='closed'?' · votación cerrada, esperando resultados':''}</span></div>`
+    :`<div class="cols">${['si','no','abs'].map(k=>`<div class="col ${k}"><h2>${LABEL[k]}</h2><div class="n">${t?.[k]??0}</div>${acc&&!s.hideNames?`<ul>${board.filter(b=>b.choice===k).map(b=>`<li>${esc(UP(b.name))}</li>`).join('')}</ul>`:''}</div>`).join('')}</div>`;
+    shell(`<div class="q">${esc(s.question)||'Votación'}</div><div class="ctx">${esc(s.context)}</div>${bar}${body}`,'tv');requestAnimationFrame(fit);
   };
   unsubs.push(onSnapshot(sRef(code),snap=>{
     s=snap.exists()?snap.data():null;
-    if(s&&(s.mode==='account'||s.revealed)&&!unT){unT=onSnapshot(tRef(code),d=>{t=d.data();draw()});unsubs.push(()=>unT())}
-    if(s&&s.mode==='account'&&!s.hideNames&&!unB){unB=onSnapshot(collection(db,'sessions',code,'board'),q=>{board=q.docs.map(d=>d.data()).sort((a,b)=>a.name.localeCompare(b.name));draw()});unsubs.push(()=>unB())}
+    if(s&&(s.mode==='account'||s.revealed)&&!unT){unT=1;unsubs.push(onSnapshot(tRef(code),d=>{t=d.data();draw()}))}
+    if(s&&s.mode==='account'&&!s.hideNames&&!unB){unB=1;unsubs.push(onSnapshot(collection(db,'sessions',code,'board'),q=>{board=q.docs.map(d=>d.data()).sort((a,b)=>UP(a.name).localeCompare(UP(b.name)));draw()}))}
     draw();
   }));
 }
 
 /* ---------- VOTO SECRETO (tablet compartida) ---------- */
 function voteSecret(code){
-  let done=false;
-  unsubs.push(onSnapshot(sRef(code),snap=>{
-    root.className='';const s=snap.data();
-    if(!s||s.mode!=='secret'){root.innerHTML='<p class="err">Código no válido.</p>';return}
-    if(s.status!=='open'){root.innerHTML=`<h1>${s.status==='closed'?'La votación terminó':'Votación aún no abierta'}</h1>`;return}
-    if(done){root.innerHTML='<h1 class="center">Voto registrado</h1><p class="center mut">Pase el equipo a la siguiente persona.</p>';return}
-    root.innerHTML=`<div class="q">${esc(s.question)}</div><div class="ctx">${esc(s.context)}</div>
-      <div class="vote">${['si','no','abs'].map(k=>`<button class="b-${k}" data-k="${k}">${LABEL[k]}</button>`).join('')}</div>`;
+  let s=null,thanks=false,busy=false,key='';
+  const render=()=>{
+    if(thanks){shell('<div class="thanks center"><h1>Muchas gracias por su voto</h1><p class="mut">Su voto fue registrado. Espere a que se habilite el siguiente voto.</p></div>');key='';return}
+    if(!s||s.mode!=='secret'){shell('<p class="err">Código no válido.</p>');return}
+    if(s.status!=='open'){shell(`<h1>${s.status==='closed'?'La votación ha terminado':'La votación aún no está abierta'}</h1>`);key='';return}
+    const k=s.question+s.context;if(k===key)return;key=k;
+    shell(`<div class="hello">Bienvenido, asambleísta</div><div class="q">${esc(s.question)}</div><div class="ctx">${esc(s.context)}</div>
+    <div class="vote">${['si','no','abs'].map(c=>`<button class="b-${c}" data-k="${c}">${LABEL[c]}</button>`).join('')}</div>`);
     root.querySelectorAll('[data-k]').forEach(b=>b.onclick=async()=>{
-      root.querySelectorAll('button').forEach(x=>x.disabled=true);
-      const w=writeBatch(db);w.update(tRef(code),{[b.dataset.k]:increment(1)});w.update(sRef(code),{total:increment(1)});
-      await w.commit();done=true;snap.exists()&&(root.innerHTML='<h1 class="center">Voto registrado</h1><p class="center mut">Pase el equipo a la siguiente persona.</p>');
-      setTimeout(()=>{done=false;route()},2500);
+      if(busy)return;busy=true;root.querySelectorAll('button').forEach(x=>x.disabled=true);
+      try{const w=writeBatch(db);w.update(tRef(code),{[b.dataset.k]:increment(1)});w.update(sRef(code),{total:increment(1)});w.set(doc(collection(db,'sessions',code,'log')),{at:serverTimestamp()});await w.commit();
+        thanks=true;render();timers.push(setTimeout(()=>{thanks=false;busy=false;render()},6000))}
+      catch(e){busy=false;shell(`<p class="err">No se pudo registrar el voto (${esc(e.code||e.message)}). Intente de nuevo.</p>`);key='';timers.push(setTimeout(render,2500))}
     });
-  }));
+  };
+  unsubs.push(onSnapshot(sRef(code),d=>{s=d.exists()?d.data():null;render()}));
 }
 
-/* ---------- VOTO CON CUENTA (celular de cada asambleísta) ---------- */
+/* ---------- VOTO CON CUENTA (celular) ---------- */
 function voteAccount(code){
-  if(!authReady){root.innerHTML='<p class="mut">Cargando…</p>';return}
-  if(!user){root.innerHTML=`<h1>Votación</h1><p>Inicia sesión con tu cuenta institucional para votar.</p><button onclick="login()">Entrar con Google</button>`;window.login=login;return}
-  const vRef=doc(db,'sessions',code,'votes',user.uid);
-  unsubs.push(onSnapshot(sRef(code),async snap=>{
-    root.className='';const s=snap.data();
-    if(!s||s.mode!=='account'){root.innerHTML='<p class="err">Código no válido.</p>';return}
-    const voted=(await getDoc(vRef).catch(()=>null))?.exists();
-    const name=esc(user.displayName||user.email);
-    if(voted){root.innerHTML=`<h1 class="center">Gracias por votar, ${name}</h1><p class="center mut">Ya puedes cerrar esta ventana.</p>`;return}
-    if(!(s.allowed||[]).includes(user.email.toLowerCase())){root.innerHTML=`<h1>Cuenta no autorizada</h1><p>${esc(user.email)} no está en la lista de esta votación. Pide al administrador que la habilite.</p><button class="alt" onclick="logout()">Cambiar de cuenta</button>`;window.logout=()=>signOut(auth);return}
-    if(s.status!=='open'){root.innerHTML=`<h1>${s.status==='closed'?'La votación terminó':'Espera a que se abra la votación'}</h1>`;return}
-    root.innerHTML=`<p class="mut">${name}</p><div class="q">${esc(s.question)}</div><div class="ctx">${esc(s.context)}</div>
-      <div class="vote">${['si','no','abs'].map(k=>`<button class="b-${k}" data-k="${k}">${LABEL[k]}</button>`).join('')}</div>`;
+  if(!authReady){shell('<p class="mut">Cargando…</p>');return}
+  if(!user){shell(`<h1>Sistema de elecciones</h1><p>Inicia sesión con tu cuenta institucional para votar.</p><button onclick="login()">Entrar con Google</button>`);return}
+  const name=esc(UP(user.displayName||user.email)),vRef=doc(db,'sessions',code,'votes',user.uid);
+  const thanks=()=>shell(`<div class="thanks center"><h1>Gracias por votar, ${name}</h1><p class="mut">Tu voto fue registrado. Ya puedes cerrar esta ventana.</p></div>`);
+  let done=false,key='';
+  unsubs.push(onSnapshot(sRef(code),async d=>{
+    const s=d.data();if(done)return;
+    if(!s||s.mode!=='account'){shell('<p class="err">Código no válido.</p>');return}
+    if((await getDoc(vRef).catch(()=>null))?.exists()){done=true;thanks();return}
+    if(s.status!=='open'){shell(`<h1>${s.status==='closed'?'La votación ha terminado':'Espera a que se abra la votación'}</h1>`);key='';return}
+    const k=s.question+s.context;if(k===key)return;key=k;
+    shell(`<div class="hello">Bienvenido, ${name}</div><p class="mut" style="margin:0 0 14px">Sistema de elecciones</p><div class="q">${esc(s.question)}</div><div class="ctx">${esc(s.context)}</div>
+    <div class="vote">${['si','no','abs'].map(c=>`<button class="b-${c}" data-k="${c}">${LABEL[c]}</button>`).join('')}</div>`);
     root.querySelectorAll('[data-k]').forEach(b=>b.onclick=async()=>{
       root.querySelectorAll('button').forEach(x=>x.disabled=true);
-      const k=b.dataset.k,w=writeBatch(db);
-      w.set(vRef,{choice:k,at:serverTimestamp()});
-      if(!s.hideNames)w.set(doc(db,'sessions',code,'board',user.uid),{name:user.displayName||user.email,choice:k});
-      w.update(tRef(code),{[k]:increment(1)});w.update(sRef(code),{total:increment(1)});
-      try{await w.commit();root.innerHTML=`<h1 class="center">Gracias por votar, ${name}</h1><p class="center mut">Ya puedes cerrar esta ventana.</p>`}
-      catch(e){root.innerHTML=`<p class="err">No se pudo registrar el voto: ${esc(e.code||e.message)}</p>`}
+      const c=b.dataset.k,em=user.email.toLowerCase(),nm=user.displayName||em,w=writeBatch(db);
+      w.set(vRef,{choice:c,at:serverTimestamp(),email:em,name:nm});
+      if(!s.hideNames)w.set(doc(db,'sessions',code,'board',user.uid),{name:UP(nm),choice:c});
+      w.update(tRef(code),{[c]:increment(1)});w.update(sRef(code),{total:increment(1)});
+      try{await w.commit();done=true;thanks()}
+      catch(e){shell(`<h1>No se pudo registrar tu voto</h1><p class="err">${e.code==='permission-denied'?`La cuenta ${esc(em)} no está autorizada para esta votación, o ya votó.`:esc(e.message)}</p><button class="alt" onclick="logout()">Cambiar de cuenta</button>`)}
     });
   }));
 }
