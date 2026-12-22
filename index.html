@@ -66,13 +66,28 @@ const esc=t=>String(t??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&
 const LABEL={si:'Sí',no:'No',abs:'Abstención'},UP=t=>String(t||'').toUpperCase();
 const sRef=c=>doc(db,'sessions',c),tRef=c=>doc(db,'sessions',c,'private','tally'),aRef=c=>doc(db,'sessions',c,'private','allowed');
 const fmt=t=>t?.toDate?t.toDate().toLocaleString('es-PE',{day:'2-digit',month:'2-digit',year:'numeric',hour:'2-digit',minute:'2-digit',second:'2-digit',hour12:false}):'…';
-const SCRIPT_URL="https://script.google.com/macros/s/AKfycbwSnI0XHAgIvZSQ3uAy1xn1GIorypGp1FYgwJf282D_3XBkhAxmzoxwZHvmH0JKM9N8/exec";
-const rRef=c=>doc(db,'sessions',c,'pub','roster');
-const sha=async t=>[...new Uint8Array(await crypto.subtle.digest('SHA-256',new TextEncoder().encode(String(t).toLowerCase())))].map(b=>b.toString(16).padStart(2,'0')).join('');
-const endAt=s=>s.closesAt?.toMillis?.()??null,isEnded=s=>s.status==='closed'||(endAt(s)!==null&&Date.now()>=endAt(s));
-const left=s=>{const x=Math.max(0,Math.floor((endAt(s)-Date.now())/1000));return String(Math.floor(x/60)).padStart(2,'0')+':'+String(x%60).padStart(2,'0')};
-async function mail(action,extra){if(!SCRIPT_URL.startsWith('https'))return{error:'Falta configurar SCRIPT_URL en index.html'};
-  try{const r=await fetch(SCRIPT_URL,{method:'POST',body:JSON.stringify({action,idToken:await user.getIdToken(),...extra})});return await r.json()}catch(e){return{error:String(e.message||e)}}}
+const GM='https://www.googleapis.com/auth/gmail.send',IMGM='https://apiwww.uandina.edu.pe/storage/mailing/';
+let gTok=null,gExp=0;const mailOK=()=>gTok&&Date.now()<gExp;
+window.connectMail=async()=>{const pr=new GoogleAuthProvider();pr.addScope(GM);pr.setCustomParameters({login_hint:user.email});
+  const r=await signInWithPopup(auth,pr);gTok=GoogleAuthProvider.credentialFromResult(r).accessToken;gExp=Date.now()+3300e3};
+const b64=t=>btoa(unescape(encodeURIComponent(t)));
+async function sendMail(to,subject,html){
+  const raw=`To: ${to}\r\nSubject: =?UTF-8?B?${b64(subject)}?=\r\nMIME-Version: 1.0\r\nContent-Type: text/html; charset=UTF-8\r\nContent-Transfer-Encoding: base64\r\n\r\n${b64(html).replace(/.{76}/g,'$&\r\n')}`;
+  const r=await fetch('https://gmail.googleapis.com/gmail/v1/users/me/messages/send',{method:'POST',headers:{Authorization:'Bearer '+gTok,'Content-Type':'application/json'},body:JSON.stringify({raw:b64(raw).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,'')})});
+  if(!r.ok)throw new Error((await r.json().catch(()=>({}))).error?.message||('HTTP '+r.status));
+}
+function mframe(inner){const ic=(f,a,h)=>`<a href="${h}" style="display:inline-block;width:40px;height:40px;margin:4px;background:#44b8b7;border-radius:50%;text-align:center;line-height:40px"><img src="${IMGM}${f}" alt="${a}" width="24" style="vertical-align:middle"></a>`;
+  return `<div style="max-width:600px;margin:0 auto;padding:20px;font-family:Arial,Helvetica,sans-serif"><div style="background:#44b8b7"><img src="${IMGM}mailing-header-2026.png" alt="Universidad Andina del Cusco" width="100%" style="display:block"></div>${inner}
+<div style="background:#114278;padding:20px;text-align:center;color:#fff;font-size:13px"><p style="margin:6px 0"><a href="https://www.uandina.edu.pe/" style="color:#fff;text-decoration:none"><strong>www.uandina.edu.pe</strong></a></p><p style="margin:6px 0">Telf: 084 <strong>605000</strong></p><p style="margin:6px 0">Urb. Ingeniería - <strong>Larapa Grande A-7, San Jerónimo</strong> - Cusco</p><p style="margin:14px 0 6px">Mayor información síguenos en nuestras <strong>redes sociales.</strong></p>
+${ic('mail-icon-linkedin-white.png','LinkedIn','https://www.linkedin.com/company/103075570/admin/feed/posts/')}${ic('mail-icon-instagram-white.png','Instagram','https://www.instagram.com/universidadandinacusco/')}${ic('mail-icon-facebook-white.png','Facebook','https://www.facebook.com/UniversidadAndinaCusco/')}${ic('mail-icon-tiktok-white.png','TikTok','https://www.tiktok.com/@universidadandinacusco')}${ic('mail-icon-youtube-white.png','YouTube','https://www.youtube.com/@CuscoUAndina')}</div>
+<p style="width:90%;margin:auto;padding:1.5rem 0;text-align:center;font-size:12px;color:darkgrey;font-weight:300">Copyright © 2026, Universidad Andina del Cusco. Todos los derechos reservados. Este correo fue enviado automáticamente por el Sistema de elecciones.</p></div>`}
+const mcard=s=>`<div style="background:#fff;color:#102440;padding:18px;border-radius:6px;text-align:left;margin:16px 0"><div style="font-size:19px;font-weight:bold;color:#114278">${esc(s.question)}</div>${s.context?`<p style="margin:10px 0 0;font-size:14px;color:#44546a">${esc(s.context).replace(/\n/g,'<br>')}</p>`:''}</div>`;
+const inviteHtml=(s,name,email,link,code,rem)=>mframe(`<div style="background:#44b8b7;padding:28px 24px;color:#fff;text-align:center"><p style="margin:0;font-size:15px">${rem?'Recordatorio · ':''}Estimado(a) asambleísta</p><h2 style="margin:4px 0 14px;font-size:22px">${esc(UP(name||email))}</h2>
+<p style="margin:0;font-size:15px">Le damos la bienvenida al sistema de elecciones de la Universidad Andina del Cusco. Usted ha sido convocado(a) a emitir su voto en la siguiente votación:</p>${mcard(s)}${s.durationMin>0?`<p style="font-size:14px;margin:0 0 14px">Tendrá <strong>${s.durationMin} minutos</strong> para votar desde que se abra la votación.</p>`:''}
+<a href="${esc(link)}" style="color:#fff;text-transform:uppercase;font-weight:bold;background:#114278;padding:16px 32px;text-decoration:none;display:inline-block;font-size:16px">Emitir mi voto</a><p style="font-size:12px;margin:16px 0 0">Ingrese con su cuenta institucional <strong>${esc(email)}</strong>. Código de votación: <strong>${code}</strong></p></div>`);
+const receiptHtml=(s,v,code)=>mframe(`<div style="background:#44b8b7;padding:28px 24px;color:#fff;text-align:center"><img src="${esc(String(s.siteUrl||'').replace(/[^/]*$/,''))}img/sello-voto.png" alt="Voto registrado" width="150" style="display:block;margin:0 auto 10px">
+<h2 style="margin:0 0 6px;font-size:22px">Constancia de voto registrado</h2><p style="margin:0;font-size:15px">Se certifica que el(la) asambleísta</p><h3 style="margin:4px 0 12px;font-size:20px">${esc(UP(v.name))}</h3><p style="margin:0;font-size:15px">emitió su voto correctamente en la votación:</p>${mcard(s)}
+<p style="margin:0;font-size:14px">Fecha y hora de registro</p><p style="margin:2px 0 12px;font-size:20px;font-weight:bold">${fmt(v.at)}</p><p style="font-size:12px;margin:0">Hora de Perú, según el servidor · Código de votación: <strong>${code}</strong><br>Por seguridad, esta constancia no indica la opción elegida.</p></div>`);
 let routeSeq=0;
 const ms=r=>r.at?.toMillis?.()??9e15;
 const base=()=>location.href.split('#')[0];
@@ -122,7 +137,7 @@ async function delSession(code){
   const d=await getDoc(sRef(code)).catch(()=>null),q=d?.data()?.question;
   if(!confirm(`¿Eliminar la votación ${code}${q?` ("${q}")`:''}?\n\nSe borrarán sus votos, registros y la lista de cuentas. Esta acción no se puede deshacer.`))return;
   try{
-    for(const sub of ['votes','log','board']){const sn=await getDocs(collection(db,'sessions',code,sub));
+    for(const sub of ['votes','log','board','receipts']){const sn=await getDocs(collection(db,'sessions',code,sub));
       for(let i=0;i<sn.docs.length;i+=400){const w=writeBatch(db);sn.docs.slice(i,i+400).forEach(x=>w.delete(x.ref));await w.commit()}}
     await deleteDoc(rRef(code));await deleteDoc(tRef(code));await deleteDoc(aRef(code));await deleteDoc(sRef(code));
     location.hash='#/admin';
@@ -144,8 +159,8 @@ async function adminHome(){
 
 async function adminSession(code){
   if(!(await needAdmin()))return;
-  let s=null,emails=null,names={},rows=[],built=false;
-  const upd=()=>{if(!s||emails===null)return;if(!built)build();fill()};
+  let s=null,emails=null,names={},rows=[],built=false,rec=new Set(),busy=new Set(),failed=new Set(),mm='';
+  const upd=()=>{if(!s||emails===null)return;if(!built)build();fill();autoRc()};
   const acc=()=>s.mode==='account';
   const patch=o=>updateDoc(sRef(code),o);
   const msg=t=>{const m=$('#msg');if(m)m.textContent=t};
@@ -156,6 +171,13 @@ async function adminSession(code){
     members.sort((a,b)=>a.name.localeCompare(b.name));
     await patch({question:$('#q').value.trim(),context:$('#x').value.trim(),expected:acc()?p.emails.length:Math.max(0,+$('#ex').value||0),durationMin:Math.max(0,+$('#du').value||0),siteUrl:base()});
     if(acc()){await setDoc(aRef(code),{emails:p.emails,names:p.names});await setDoc(rRef(code),{members})}
+  }
+  async function autoRc(){
+    if(!acc()||!s.autoReceipts||!mailOK())return;
+    for(const r of rows){if(!r.id||rec.has(r.id)||busy.has(r.id)||failed.has(r.id))continue;busy.add(r.id);
+      try{await sendMail(r.email,'Constancia de voto: '+s.question,receiptHtml(s,r,code));await setDoc(doc(db,'sessions',code,'receipts',r.id),{at:serverTimestamp(),to:r.email});mm='Constancias enviadas automáticamente.'}
+      catch(e){failed.add(r.id);mm='Error al enviar una constancia: '+e.message}
+      busy.delete(r.id);const m=$('#mm');if(m)m.textContent=mm}
   }
   function build(){
     built=true;const vlink=`${base()}#/${acc()?'c':'v'}/${code}`,tvlink=`${base()}#/tv/${code}`;
@@ -174,12 +196,20 @@ async function adminSession(code){
   }
   function fill(){
     $('#pill').className='pill '+s.status;$('#pill').textContent={draft:'Borrador',open:isEnded(s)?'Tiempo cumplido':'Votación abierta',closed:'Votación cerrada'}[s.status];
-    $('#ctl').innerHTML=`<h2>Control · ${s.total} voto${s.total===1?'':'s'}</h2><div class="row"><button id="op" ${s.status==='open'?'disabled':''}>Abrir votación</button><button id="cl" class="alt" ${s.status!=='open'?'disabled':''}>Cerrar votación</button>${acc()?'<button id="iv" class="alt">Enviar invitaciones por correo</button><button id="rm" class="alt">Recordar a quienes faltan</button>':`<button id="rv" ${s.status!=='closed'||s.revealed?'disabled':''}>Mostrar resultados en pantalla</button>`}<button class="danger" id="dl" style="margin-left:auto">Eliminar votación</button></div>${acc()?'<p class="mut" id="mm" style="margin:10px 0 0"></p>':''}`;
+    $('#ctl').innerHTML=`<h2>Control · ${s.total} voto${s.total===1?'':'s'}</h2><div class="row"><button id="op" ${s.status==='open'?'disabled':''}>Abrir votación</button><button id="cl" class="alt" ${s.status!=='open'?'disabled':''}>Cerrar votación</button>${acc()?'<button id="cn" class="alt">'+(mailOK()?'Correo conectado ✓':'Conectar mi correo (Gmail)')+'</button><button id="iv" class="alt">Enviar invitaciones por correo</button><button id="rm" class="alt">Recordar a quienes faltan</button>':`<button id="rv" ${s.status!=='closed'||s.revealed?'disabled':''}>Mostrar resultados en pantalla</button>`}<button class="danger" id="dl" style="margin-left:auto">Eliminar votación</button></div>${acc()?`<p class="mut" id="mm" style="margin:10px 0 0">${esc(mm||(mailOK()?'Las constancias se envían solas mientras este panel esté abierto.':'Conecta tu correo para enviar invitaciones y constancias automáticas. La conexión dura cerca de 1 hora.'))}</p>`:''}`;
     $('#dl').onclick=()=>delSession(code);
     $('#op').onclick=async()=>{await save();const d=Math.max(0,+$('#du').value||0);await patch({status:'open',closesAt:d?Timestamp.fromMillis(Date.now()+d*60000):null})};
     $('#cl').onclick=()=>patch({status:'closed'});if($('#rv'))$('#rv').onclick=()=>patch({revealed:true});
-    const send=(pending)=>async()=>{if(!confirm(pending?'¿Enviar un recordatorio a quienes aún no votaron?':`¿Enviar la invitación a los ${emails.length} asambleístas de la lista?`))return;
-      $('#mm').textContent='Enviando correos…';await save();const r=await mail('invite',{code,pending});$('#mm').textContent=r.error?'Error: '+r.error:`Correos enviados: ${r.sent}${r.failed?` · con error: ${r.failed}`:''}`};
+    const setMm=t=>{mm=t;const m=$('#mm');if(m)m.textContent=t};
+    const ensure=async()=>{if(!mailOK()){await connectMail();failed.clear();await patch({autoReceipts:true})}};
+    const send=pending=>async()=>{
+      if(!confirm(pending?'¿Enviar un recordatorio a quienes aún no votaron?':`¿Enviar la invitación a los ${emails.length} asambleístas de la lista?`))return;
+      try{await ensure()}catch(e){setMm('No se pudo conectar el correo: '+(e.code||e.message));return}
+      await save();const voted=new Set(rows.map(x=>x.email)),list=emails.filter(e=>!pending||!voted.has(e));let ok=0,bad=0,last='';
+      for(const e of list){setMm(`Enviando ${ok+bad+1} de ${list.length}…`);
+        try{await sendMail(e,(pending?'Recordatorio: ':'Invitación a votar: ')+s.question,inviteHtml(s,names[e],e,`${base()}#/c/${code}`,code,pending));ok++}catch(x){bad++;last=x.message}}
+      setMm(`Correos enviados: ${ok}${bad?` · con error: ${bad} (${last})`:''}`)};
+    if($('#cn'))$('#cn').onclick=async()=>{try{await ensure();failed.clear();fill();autoRc()}catch(e){setMm('No se pudo conectar el correo: '+(e.code||e.message))}};
     if($('#iv')){$('#iv').onclick=send(false);$('#rm').onclick=send(true)}
     const r=[...rows].sort((a,b)=>ms(a)-ms(b));
     if(acc()){
@@ -191,7 +221,9 @@ async function adminSession(code){
     }
   }
   unsubs.push(onSnapshot(sRef(code),d=>{if(!d.exists()){shell('<p class="err">Sesión no encontrada.</p>');return}const first=!s;s=d.data();
-    if(first)unsubs.push(onSnapshot(collection(db,'sessions',code,s.mode==='account'?'votes':'log'),q=>{rows=q.docs.map(x=>x.data());upd()}));upd()}));
+    if(first)unsubs.push(onSnapshot(collection(db,'sessions',code,s.mode==='account'?'votes':'log'),q=>{rows=q.docs.map(x=>({id:x.id,...x.data()}));upd()}));
+    if(s.mode==='account')unsubs.push(onSnapshot(collection(db,'sessions',code,'receipts'),q=>{rec=new Set(q.docs.map(x=>x.id));upd()}));upd()}));
+  timers.push(setInterval(()=>{if(built&&s&&emails!==null)fill()},60000));
   unsubs.push(onSnapshot(aRef(code),d=>{emails=d.data()?.emails||[];names=d.data()?.names||{};upd()}));
 }
 
@@ -254,8 +286,7 @@ async function voteAccount(code){
   if(!user){shell(`<h1>Sistema de elecciones</h1><p>Inicia sesión con tu cuenta institucional para votar.</p><button onclick="login()">Entrar con Google</button>`);return}
   const em=user.email.toLowerCase(),vRef=doc(db,'sessions',code,'votes',user.uid),key=await sha(em);
   const ro=(await getDoc(rRef(code)).catch(()=>null))?.data(),nm=ro?.members?.find(m=>m.k===key)?.name||user.displayName||em,name=esc(UP(nm));
-  const hasMail=SCRIPT_URL.startsWith('https');
-  const thanks=()=>shell(`<div class="thanks center"><h1>Gracias por votar, ${name}</h1><p class="mut">Tu voto fue registrado correctamente.${hasMail?` Te enviamos una constancia a ${esc(em)}.`:''}</p></div>`);
+  const thanks=()=>shell(`<div class="thanks center"><h1>Gracias por votar, ${name}</h1><p class="mut">Tu voto fue registrado correctamente.${S?.autoReceipts?` Recibirás una constancia en ${esc(em)}.`:''}</p></div>`);
   let done=(await getDoc(vRef).catch(()=>null))?.exists(),S=null,k2='';
   if(rid!==routeSeq)return;if(done){thanks();return}
   const render=()=>{
@@ -273,7 +304,7 @@ async function voteAccount(code){
       w.set(vRef,{choice:c,at:serverTimestamp(),email:em,name:nm});
       w.set(doc(db,'sessions',code,'board',user.uid),{key,name:UP(nm),photo:user.photoURL||null});
       w.update(tRef(code),{[c]:increment(1)});w.update(sRef(code),{total:increment(1)});
-      try{await w.commit();done=true;thanks();if(hasMail)mail('receipt',{code})}
+      try{await w.commit();done=true;thanks()}
       catch(err){k2='';shell(`<h1>No se pudo registrar tu voto</h1><p class="err">${err.code==='permission-denied'?`La cuenta ${esc(em)} no está autorizada para esta votación, ya votó, o el tiempo terminó.`:esc(err.message)}</p><button class="alt" onclick="logout()">Cambiar de cuenta</button>`)}
     });
   };
