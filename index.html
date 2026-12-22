@@ -85,13 +85,21 @@ function mframe(inner){const ic=(f,a,h)=>`<a href="${h}" style="display:inline-b
 <div style="background:#114278;padding:20px;text-align:center;color:#fff;font-size:13px"><p style="margin:6px 0"><a href="https://www.uandina.edu.pe/" style="color:#fff;text-decoration:none"><strong>www.uandina.edu.pe</strong></a></p><p style="margin:6px 0">Telf: 084 <strong>605000</strong></p><p style="margin:6px 0">Urb. Ingeniería - <strong>Larapa Grande A-7, San Jerónimo</strong> - Cusco</p><p style="margin:14px 0 6px">Mayor información síguenos en nuestras <strong>redes sociales.</strong></p>
 ${ic('mail-icon-linkedin-white.png','LinkedIn','https://www.linkedin.com/company/103075570/admin/feed/posts/')}${ic('mail-icon-instagram-white.png','Instagram','https://www.instagram.com/universidadandinacusco/')}${ic('mail-icon-facebook-white.png','Facebook','https://www.facebook.com/UniversidadAndinaCusco/')}${ic('mail-icon-tiktok-white.png','TikTok','https://www.tiktok.com/@universidadandinacusco')}${ic('mail-icon-youtube-white.png','YouTube','https://www.youtube.com/@CuscoUAndina')}</div>
 <p style="width:90%;margin:auto;padding:1.5rem 0;text-align:center;font-size:12px;color:darkgrey;font-weight:300">Copyright © 2026, Universidad Andina del Cusco. Todos los derechos reservados. Este correo fue enviado automáticamente por el Sistema de elecciones.</p></div>`}
-const mcard=s=>`<div style="background:#fff;color:#102440;padding:18px;border-radius:6px;text-align:left;margin:16px 0"><div style="font-size:19px;font-weight:bold;color:#114278">${esc(s.question)}</div>${s.context?`<p style="margin:10px 0 0;font-size:14px;color:#44546a">${esc(s.context).replace(/\n/g,'<br>')}</p>`:''}</div>`;
-const inviteHtml=(s,name,email,link,code,rem)=>mframe(`<div style="background:#44b8b7;padding:28px 24px;color:#fff;text-align:center"><p style="margin:0;font-size:15px">${rem?'Recordatorio · ':''}Estimado(a) asambleísta</p><h2 style="margin:4px 0 14px;font-size:22px">${esc(UP(name||email))}</h2>
-<p style="margin:0;font-size:15px">Le damos la bienvenida al sistema de elecciones de la Universidad Andina del Cusco. Usted ha sido convocado(a) a emitir su voto en la siguiente votación:</p>${mcard(s)}${s.durationMin>0?`<p style="font-size:14px;margin:0 0 14px">Tendrá <strong>${s.durationMin} minutos</strong> para votar desde que se abra la votación.</p>`:''}
-<a href="${esc(link)}" style="color:#fff;text-transform:uppercase;font-weight:bold;background:#114278;padding:16px 32px;text-decoration:none;display:inline-block;font-size:16px">Emitir mi voto</a><p style="font-size:12px;margin:16px 0 0">Ingrese con su cuenta institucional <strong>${esc(email)}</strong>. Código de votación: <strong>${code}</strong></p></div>`);
-const receiptHtml=(s,v,code)=>mframe(`<div style="background:#44b8b7;padding:28px 24px;color:#fff;text-align:center"><img src="${esc(String(s.siteUrl||'').replace(/[^/]*$/,''))}sello-voto.png" alt="Voto registrado" width="150" style="display:block;margin:0 auto 10px">
-<h2 style="margin:0 0 6px;font-size:22px">Constancia de voto registrado</h2><p style="margin:0;font-size:15px">Se certifica que el(la) asambleísta</p><h3 style="margin:4px 0 12px;font-size:20px">${esc(UP(v.name))}</h3><p style="margin:0;font-size:15px">emitió su voto correctamente en la votación:</p>${mcard(s)}
-<p style="margin:0;font-size:14px">Fecha y hora de registro</p><p style="margin:2px 0 12px;font-size:20px;font-weight:bold">${fmt(v.at)}</p><p style="font-size:12px;margin:0">Hora de Perú, según el servidor · Código de votación: <strong>${code}</strong><br>Por seguridad, esta constancia no indica la opción elegida.</p></div>`);
+const mrow=(l,v)=>`<tr><td style="padding:12px 0;border-bottom:1px solid #e3e9f1;width:34%;vertical-align:top;text-align:left;font-size:11px;letter-spacing:1px;text-transform:uppercase;color:#6b7a90;font-weight:bold">${l}</td><td style="padding:12px 0 12px 14px;border-bottom:1px solid #e3e9f1;vertical-align:top;text-align:left;font-size:15px;line-height:1.45;color:#102440">${v}</td></tr>`;
+const mtable=rows=>`<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="border-top:2px solid #114278;margin:24px 0 8px">${rows.filter(Boolean).join('')}</table>`;
+const mbody=inner=>`<div style="background:#fff;border:1px solid #dfe6ef;border-top:5px solid #44b8b7;padding:34px 38px;color:#102440;text-align:center">${inner}</div>`;
+const mh=t=>`<h1 style="margin:0 0 10px;font-size:21px;letter-spacing:1.5px;text-transform:uppercase;color:#114278">${t}</h1><div style="width:60px;margin:0 auto;border-top:3px solid #44b8b7;font-size:0;line-height:0">&nbsp;</div>`;
+const mvote=s=>[mrow('Votación',`<strong style="color:#114278">${esc(s.question)}</strong>`),s.context?mrow('Contexto',esc(s.context).replace(/\n/g,'<br>')):''];
+const inviteHtml=(s,name,email,link,code,rem)=>mframe(mbody(`${mh(rem?'Recordatorio de votación':'Convocatoria a votación')}
+<p style="margin:24px 0 0;font-size:15px;color:#44546a">Estimado(a) asambleísta</p>${name?`<p style="margin:4px 0 0;font-size:20px;font-weight:bold;color:#114278">${esc(UP(name))}</p>`:''}
+<p style="margin:16px auto 0;max-width:430px;font-size:15px;line-height:1.55;color:#33435a">Le damos la bienvenida al sistema de elecciones de la Universidad Andina del Cusco. Usted ha sido convocado(a) a emitir su voto en la siguiente votación:</p>
+${mtable([...mvote(s),s.durationMin>0?mrow('Tiempo para votar',`${s.durationMin} minutos desde la apertura de la votación`):'',mrow('Cuenta habilitada',esc(email)),mrow('Código',`<strong>${code}</strong>`)])}
+<p style="margin:26px 0 0"><a href="${esc(link)}" style="color:#fff;text-transform:uppercase;letter-spacing:1px;font-weight:bold;background:#114278;padding:15px 34px;text-decoration:none;display:inline-block;font-size:15px">Emitir mi voto</a></p>
+<p style="margin:16px 0 0;font-size:12px;line-height:1.5;color:#6b7a90">Ingrese con su cuenta institucional. Si el botón no funciona, copie este enlace en su navegador:<br><span style="word-break:break-all">${esc(link)}</span></p>`));
+const receiptHtml=(s,v,code)=>mframe(mbody(`<img src="${esc(String(s.siteUrl||'').replace(/[^/]*$/,''))}sello-voto.png" alt="Voto registrado" width="140" style="display:block;margin:0 auto 16px">${mh('Constancia de voto')}
+<p style="margin:22px auto 0;max-width:440px;font-size:15px;line-height:1.55;color:#33435a">Se certifica que el(la) asambleísta <strong style="color:#114278">${esc(UP(v.name))}</strong> emitió su voto correctamente en la siguiente votación:</p>
+${mtable([...mvote(s),mrow('Cuenta',esc(v.email)),mrow('Fecha y hora de registro',`<strong>${fmt(v.at)}</strong>`),mrow('Código',`<strong>${code}</strong>`)])}
+<p style="margin:16px 0 0;font-size:12px;line-height:1.5;color:#6b7a90">Hora de Perú, según el servidor. Por seguridad, esta constancia no indica la opción elegida.</p>`));
 let routeSeq=0;
 const ms=r=>r.at?.toMillis?.()??9e15;
 const base=()=>location.href.split('#')[0];
@@ -171,7 +179,7 @@ async function adminSession(code){
   const parse=()=>{const m={},nm={};$('#em').value.split('\n').forEach(l=>{const x=l.match(/^\s*([^\s;,]+@[^\s;,]+)\s*[;,\t ]*\s*(.*)$/);if(x){const e=x[1].toLowerCase();m[e]=1;if(x[2].trim())nm[e]=x[2].trim()}});return{emails:Object.keys(m),names:nm}};
   async function save(){
     const p=acc()?parse():{emails:[],names:{}},members=[];
-    for(const e of p.emails)members.push({k:await sha(e),name:p.names[e]||e.split('@')[0]});
+    for(const e of p.emails)members.push({k:await sha(e),name:p.names[e]||e.split('@')[0],auto:!p.names[e]});
     members.sort((a,b)=>a.name.localeCompare(b.name));
     await patch({question:$('#q').value.trim(),context:$('#x').value.trim(),expected:acc()?p.emails.length:Math.max(0,+$('#ex').value||0),durationMin:Math.max(0,+$('#du').value||0),siteUrl:base()});
     if(acc()){await setDoc(aRef(code),{emails:p.emails,names:p.names});await setDoc(rRef(code),{members})}
@@ -248,7 +256,7 @@ function tv(code){
       body=`<div class="stats">${st.map(([k,l,n])=>`<div class="stat ${k}"><h2>${l}</h2><b>${n??0}</b></div>`).join('')}</div>`;
     }else if(acc){
       const bm=new Map(board.map(b=>[b.key,b]));
-      body=`<div class="roster" id="ro">${members.map(m=>{const b=bm.get(m.k);return `<div class="m${b?' v':''}"><span class="av">${b?.photo?`<img src="${esc(b.photo)}" referrerpolicy="no-referrer" alt="">`:esc(UP(m.name).charAt(0))}</span><span class="nm">${esc(UP(m.name))}</span>${b?'<i class="ck">✓</i>':''}</div>`}).join('')}</div>`;
+      body=`<div class="roster" id="ro">${members.map(m=>{const b=bm.get(m.k);return `<div class="m${b?' v':''}"><span class="av">${b?.photo?`<img src="${esc(b.photo)}" referrerpolicy="no-referrer" alt="">`:esc(UP(m.name).charAt(0))}</span><span class="nm">${esc(UP(b?.name||m.name))}</span>${b?'<i class="ck">✓</i>':''}</div>`}).join('')}</div>`;
     }else body=`<div class="big"><b>${s.total}</b><span>${s.total===1?'voto':'votos'}${ended?' · votación cerrada, esperando resultados':''}</span></div>`;
     const clock=s.status==='open'&&endAt(s)&&!ended?`<div class="clock" id="tm">⏱ ${left(s)}</div>`:'';
     shell(`<div class="row2"><div><div class="q">${esc(s.question)||'Votación'}</div><div class="ctx">${esc(s.context)}</div></div>${clock}</div>${bar}${body}`,'tv');requestAnimationFrame(fit);
@@ -289,7 +297,7 @@ async function voteAccount(code){
   if(!authReady){shell('<p class="mut">Cargando…</p>');return}
   if(!user){shell(`<h1>Sistema de elecciones</h1><p>Inicia sesión con tu cuenta institucional para votar.</p><button onclick="login()">Entrar con Google</button>`);return}
   const em=user.email.toLowerCase(),vRef=doc(db,'sessions',code,'votes',user.uid),key=await sha(em);
-  const ro=(await getDoc(rRef(code)).catch(()=>null))?.data(),nm=ro?.members?.find(m=>m.k===key)?.name||user.displayName||em,name=esc(UP(nm));
+  const ro=(await getDoc(rRef(code)).catch(()=>null))?.data(),mem=ro?.members?.find(m=>m.k===key),nm=(mem&&!mem.auto?mem.name:null)||user.displayName||em,name=esc(UP(nm));
   const thanks=()=>shell(`<div class="thanks center"><h1>Gracias por votar, ${name}</h1><p class="mut">Tu voto fue registrado correctamente.${S?.autoReceipts?` Recibirás una constancia en ${esc(em)}.`:''}</p></div>`);
   let done=(await getDoc(vRef).catch(()=>null))?.exists(),S=null,k2='';
   if(rid!==routeSeq)return;if(done){thanks();return}
