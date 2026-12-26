@@ -45,6 +45,10 @@ body.tv .q{color:#fff}body.tv .ctx{color:#BFD3EE}
 .stat{background:#fff;color:var(--ink);border-radius:8px;border-top:10px solid;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:10px}.stat h2{margin:0;font-size:clamp(20px,2.6vw,36px)}
 .stat b{font-size:clamp(70px,15vw,230px);line-height:1;color:var(--az);font-weight:700}.stat.si{border-color:var(--es)}.stat.no{border-color:var(--li)}.stat.abs{border-color:var(--am)}.stat.sv{border-color:#8A97AA}
 .stat h2{font-size:clamp(36px,6vw,96px);font-weight:700;margin:0 0 .1em}
+.m .nm{flex:1;min-width:0;line-height:1.12;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;word-break:break-word;white-space:normal;text-overflow:clip}
+.stat h2{display:block;width:100%;text-align:center;white-space:nowrap;overflow:hidden}
+.stats.lst .stat{justify-content:flex-start;align-items:stretch;padding:10px 14px}.stats.lst .stat b{font-size:clamp(40px,6.5vw,100px);text-align:center;margin-bottom:6px}
+.stat ul{list-style:none;margin:0;padding:0;flex:1;min-height:0;overflow:hidden;column-fill:auto;column-gap:16px;text-align:left}.stat li{padding:2px 0;border-bottom:1px solid var(--line);break-inside:avoid;line-height:1.15}
 </style>
 </head>
 <body>
@@ -114,7 +118,7 @@ window.go=k=>{const c=$('#cd').value.trim().toUpperCase();if(c)location.hash=`#/
 window.mk=mode=>createSession(mode);
 onAuthStateChanged(auth,u=>{user=u;authReady=true;route()});
 window.addEventListener('hashchange',route);
-window.addEventListener('resize',()=>fit());
+window.addEventListener('resize',()=>fitAll());
 
 function route(){
   clear();routeSeq++;const [,p,a]=location.hash.split('/');
@@ -141,7 +145,7 @@ async function needAdmin(){
 
 async function createSession(mode){
   const code=newCode();
-  await setDoc(sRef(code),{mode,question:'',context:'',status:'draft',revealed:false,expected:0,durationMin:0,closesAt:null,siteUrl:'',total:0,createdAt:serverTimestamp()});await setDoc(rRef(code),{members:[]});
+  await setDoc(sRef(code),{mode,question:'',context:'',status:'draft',revealed:false,expected:0,durationMin:0,closesAt:null,resultView:'counts',siteUrl:'',total:0,createdAt:serverTimestamp()});await setDoc(rRef(code),{members:[]});
   await setDoc(tRef(code),{si:0,no:0,abs:0});await setDoc(aRef(code),{emails:[]});
   location.hash=`#/admin/${code}`;
 }
@@ -152,7 +156,7 @@ async function delSession(code){
   try{
     for(const sub of ['votes','log','board','receipts']){const sn=await getDocs(collection(db,'sessions',code,sub));
       for(let i=0;i<sn.docs.length;i+=400){const w=writeBatch(db);sn.docs.slice(i,i+400).forEach(x=>w.delete(x.ref));await w.commit()}}
-    await deleteDoc(rRef(code));await deleteDoc(tRef(code));await deleteDoc(aRef(code));await deleteDoc(sRef(code));
+    await deleteDoc(rRef(code));await deleteDoc(doc(db,'sessions',code,'pub','results'));await deleteDoc(tRef(code));await deleteDoc(aRef(code));await deleteDoc(sRef(code));
     location.hash='#/admin';
   }catch(e){alert('No se pudo eliminar: '+(e.code||e.message))}
 }
@@ -172,14 +176,30 @@ async function adminHome(){
 
 async function adminSession(code){
   if(!(await needAdmin()))return;
-  let s=null,emails=null,names={},rows=[],built=false,rec=new Set(),busy=new Set(),failed=new Set(),mm='';
-  const upd=()=>{if(!s||emails===null)return;if(!built)build();fill();autoRc()};
+  let s=null,emails=null,names={},rows=[],built=false,dir=[],dirOK=false,sel=new Set(),selInit=false,rec=new Set(),busy=new Set(),failed=new Set(),mm='';
+  const upd=()=>{if(!s||emails===null||!dirOK)return;if(!built)build();fill();autoRc()};
   const acc=()=>s.mode==='account';
   const patch=o=>updateDoc(sRef(code),o);
   const msg=t=>{const m=$('#msg');if(m)m.textContent=t};
   const parse=()=>{const m={},nm={};$('#em').value.split('\n').forEach(l=>{const x=l.match(/^\s*([^\s;,]+@[^\s;,]+)\s*[;,\t ]*\s*(.*)$/);if(x){const e=x[1].toLowerCase();m[e]=1;if(x[2].trim())nm[e]=x[2].trim()}});return{emails:Object.keys(m),names:nm}};
+  const nameOf=e=>dir.find(x=>x.email===e)?.name||names[e]||'';
+  const parseLines=t=>t.split('\n').map(l=>l.match(/^\s*([^\s;,]+@[^\s;,]+)\s*[;,\t ]*\s*(.*)$/)).filter(Boolean).map(x=>({email:x[1].toLowerCase(),name:x[2].trim()}));
+  function renderDir(){const d=$('#dir');if(!d)return;const f=($('#df')?.value||'').toLowerCase();
+    d.innerHTML=`<table><tr><th></th><th>Nombre</th><th>Correo</th><th></th></tr>${dir.filter(x=>(x.name+' '+x.email).toLowerCase().includes(f)).map(x=>`<tr><td><input type="checkbox" class="ck" data-e="${esc(x.email)}" ${sel.has(x.email)?'checked':''} style="width:auto"></td><td>${esc(x.name)}</td><td>${esc(x.email)}</td><td><button type="button" class="danger sm" data-del="${esc(x.email)}">Quitar</button></td></tr>`).join('')}</table>`;
+    $('#sc').textContent=`Marcados: ${[...sel].filter(e=>dir.some(x=>x.email===e)).length} de ${dir.length}`}
+  function wireDir(){
+    $('#df').oninput=renderDir;$('#sa').onclick=()=>{dir.forEach(x=>sel.add(x.email));renderDir()};$('#sn').onclick=()=>{sel.clear();renderDir()};
+    $('#dir').onchange=e=>{const c=e.target.closest('.ck');if(c){c.checked?sel.add(c.dataset.e):sel.delete(c.dataset.e);renderDir()}};
+    $('#dir').onclick=async e=>{const b=e.target.closest('[data-del]');if(b&&confirm('¿Quitar a esta persona del listado general?')){sel.delete(b.dataset.del);await deleteDoc(doc(db,'directory',b.dataset.del))}};
+    $('#ad').onclick=async()=>{const l=parseLines($('#na').value);if(!l.length)return;for(let i=0;i<l.length;i+=400){const w=writeBatch(db);l.slice(i,i+400).forEach(x=>w.set(doc(db,'directory',x.email),x));await w.commit()}l.forEach(x=>sel.add(x.email));$('#na').value='';renderDir()}}
+  async function publishNames(){
+    const L={si:[],no:[],abs:[],blank:[]},ve=new Set(rows.map(r=>r.email));
+    rows.forEach(r=>{if(L[r.choice])L[r.choice].push(UP(r.name))});
+    emails.filter(e=>!ve.has(e)).forEach(e=>L.blank.push(UP(names[e]||e.split('@')[0])));
+    Object.values(L).forEach(a=>a.sort((a,b)=>a.localeCompare(b)));
+    await setDoc(doc(db,'sessions',code,'pub','results'),{...L,at:serverTimestamp()});await patch({resultView:'names'})}
   async function save(){
-    const p=acc()?parse():{emails:[],names:{}},members=[];
+    const p={emails:acc()?[...sel]:[],names:{}},members=[];p.emails.forEach(e=>{const n=nameOf(e);if(n)p.names[e]=n});
     for(const e of p.emails)members.push({k:await sha(e),name:p.names[e]||e.split('@')[0],auto:!p.names[e]});
     members.sort((a,b)=>a.name.localeCompare(b.name));
     await patch({question:$('#q').value.trim(),context:$('#x').value.trim(),expected:acc()?p.emails.length:Math.max(0,+$('#ex').value||0),durationMin:Math.max(0,+$('#du').value||0),siteUrl:base()});
@@ -199,28 +219,36 @@ async function adminSession(code){
      <p>Pantalla pública: <a href="${tvlink}" target="_blank">${tvlink}</a><br>${acc()?'Enlace para asambleístas':'Enlace de la tablet'}: <a href="${vlink}" target="_blank">${vlink}</a></p><div id="qr"></div></div>
     <div class="card"><label for="q">Pregunta o título de la votación</label><input id="q" value="${esc(s.question)}">
      <label for="x">Contexto (opcional)</label><textarea id="x" rows="3">${esc(s.context)}</textarea>
-     ${acc()?`<label for="em">Asambleístas: una línea por persona, con el correo y luego el nombre</label><textarea id="em" rows="7" placeholder="juan.perez@uandina.edu.pe Juan Pérez Quispe">${esc(emails.map(e=>e+(names[e]?'  '+names[e]:'')).join('\n'))}</textarea>`
+     ${acc()?`<label>Asambleístas de esta votación (marca a quienes participarán)</label>
+     <div class="row"><input id="df" placeholder="Buscar por nombre o correo" style="max-width:260px"><button class="alt sm" id="sa" type="button">Marcar todos</button><button class="alt sm" id="sn" type="button">Desmarcar todos</button><span id="sc" class="mut"></span></div>
+     <div id="dir" style="max-height:340px;overflow:auto;margin-top:8px"></div>
+     <details style="margin-top:12px" ${dir.length?'':'open'}><summary style="cursor:pointer;font-weight:600">Agregar asambleístas al listado</summary><p class="mut" style="margin:8px 0 4px">Una línea por persona: correo y luego el nombre. Se guardan en el listado general y quedan marcados.</p><textarea id="na" rows="4" placeholder="juan.perez@uandina.edu.pe  Juan Pérez Quispe"></textarea><button class="alt" id="ad" type="button" style="margin-top:8px">Agregar al listado y marcar</button></details>`
      :`<label for="ex">Asambleístas esperados (opcional, muestra una barra de avance)</label><input id="ex" type="number" min="0" value="${s.expected||''}" style="max-width:200px">`}
      <label for="du">Tiempo para votar en minutos (opcional; vacío = sin límite)</label><input id="du" type="number" min="0" value="${s.durationMin||''}" style="max-width:200px">
      <div class="row" style="margin-top:14px"><button id="sv">Guardar</button><span id="msg" class="mut"></span></div></div>
     <div class="card" id="ctl"></div><div class="card" id="reg"></div>`);
     new QRCode($('#qr'),{text:vlink,width:170,height:170});
+    if(!selInit){selInit=true;sel=new Set(emails.length?emails:dir.map(d=>d.email))}
+    if(acc()){wireDir();renderDir()}
     $('#sv').onclick=async()=>{await save();msg('Guardado');setTimeout(()=>msg(''),2500)};
   }
   function fill(){
     $('#pill').className='pill '+s.status;$('#pill').textContent={draft:'Borrador',open:isEnded(s)?'Tiempo cumplido':'Votación abierta',closed:'Votación cerrada'}[s.status];
-    $('#ctl').innerHTML=`<h2>Control · ${s.total} voto${s.total===1?'':'s'}</h2><div class="row"><button id="op" ${s.status==='open'?'disabled':''}>Abrir votación</button><button id="cl" class="alt" ${s.status!=='open'?'disabled':''}>Cerrar votación</button>${acc()?'<button id="cn" class="alt">'+(mailOK()?'Correo conectado ✓':'Conectar mi correo (Gmail)')+'</button><button id="iv" class="alt">Enviar invitaciones por correo</button><button id="rm" class="alt">Recordar a quienes faltan</button>':`<button id="rv" ${s.status!=='closed'||s.revealed?'disabled':''}>Mostrar resultados en pantalla</button>`}<button class="danger" id="dl" style="margin-left:auto">Eliminar votación</button></div>${acc()?`<p class="mut" id="mm" style="margin:10px 0 0">${esc(mm||(mailOK()?'Las constancias se envían solas mientras este panel esté abierto.':'Conecta tu correo para enviar invitaciones y constancias automáticas. La conexión dura cerca de 1 hora.'))}</p>`:''}`;
+    $('#ctl').innerHTML=`<h2>Control · ${s.total} voto${s.total===1?'':'s'}</h2><div class="row"><button id="op" ${s.status==='open'?'disabled':''}>Abrir votación</button><button id="cl" class="alt" ${s.status!=='open'?'disabled':''}>Cerrar votación</button>${acc()?'<button id="cn" class="alt">'+(mailOK()?'Correo conectado ✓':'Conectar mi correo (Gmail)')+'</button><button id="iv" class="alt">Enviar invitaciones por correo</button><button id="rm" class="alt">Recordar a quienes faltan</button>':`<button id="rv" ${s.status!=='closed'||s.revealed?'disabled':''}>Mostrar resultados en pantalla</button>`}${isEnded(s)&&s.status!=='draft'?'<button id="mt" class="alt">Dar tiempo adicional</button>':''}${acc()&&isEnded(s)?`<button id="v1" class="alt">${s.resultView==='names'?'':'✓ '}Mostrar solo conteo</button><button id="v2" class="alt">${s.resultView==='names'?'✓ ':''}Mostrar listado con nombres</button>`:''}<button class="danger" id="dl" style="margin-left:auto">Eliminar votación</button></div>${acc()?`<p class="mut" id="mm" style="margin:10px 0 0">${esc(mm||(mailOK()?'Las constancias se envían solas mientras este panel esté abierto.':'Conecta tu correo para enviar invitaciones y constancias automáticas. La conexión dura cerca de 1 hora.'))}</p>`:''}`;
     $('#dl').onclick=()=>delSession(code);
+    if($('#mt'))$('#mt').onclick=async()=>{const m=Math.floor(+prompt('¿Cuántos minutos adicionales quieres dar para votar?','5'));if(!m||m<1)return;
+      await deleteDoc(doc(db,'sessions',code,'pub','results')).catch(()=>{});await patch({status:'open',revealed:false,resultView:'counts',closesAt:Timestamp.fromMillis(Date.now()+m*60000)})};
+    if($('#v1')){$('#v1').onclick=()=>patch({resultView:'counts'});$('#v2').onclick=publishNames}
     $('#op').onclick=async()=>{await save();const d=Math.max(0,+$('#du').value||0);await patch({status:'open',closesAt:d?Timestamp.fromMillis(Date.now()+d*60000):null})};
     $('#cl').onclick=()=>patch({status:'closed'});if($('#rv'))$('#rv').onclick=()=>patch({revealed:true});
     const setMm=t=>{mm=t;const m=$('#mm');if(m)m.textContent=t};
     const ensure=async()=>{if(!mailOK()){await connectMail();failed.clear();await patch({autoReceipts:true})}};
     const send=pending=>async()=>{
-      if(!confirm(pending?'¿Enviar un recordatorio a quienes aún no votaron?':`¿Enviar la invitación a los ${emails.length} asambleístas de la lista?`))return;
+      if(!confirm(pending?'¿Enviar un recordatorio a quienes aún no votaron?':`¿Enviar la invitación a los ${sel.size} asambleístas marcados?`))return;
       try{await ensure()}catch(e){setMm('No se pudo conectar el correo: '+(e.code||e.message));return}
-      await save();const voted=new Set(rows.map(x=>x.email)),list=emails.filter(e=>!pending||!voted.has(e));let ok=0,bad=0,last='';
+      await save();const voted=new Set(rows.map(x=>x.email)),list=[...sel].filter(e=>!pending||!voted.has(e));let ok=0,bad=0,last='';
       for(const e of list){setMm(`Enviando ${ok+bad+1} de ${list.length}…`);
-        try{await sendMail(e,(pending?'Recordatorio: ':'Invitación a votar: ')+s.question,inviteHtml(s,names[e],e,`${base()}#/c/${code}`,code,pending));ok++}catch(x){bad++;last=x.message}}
+        try{await sendMail(e,(pending?'Recordatorio: ':'Invitación a votar: ')+s.question,inviteHtml(s,nameOf(e),e,`${base()}#/c/${code}`,code,pending));ok++}catch(x){bad++;last=x.message}}
       setMm(`Correos enviados: ${ok}${bad?` · con error: ${bad} (${last})`:''}`)};
     if($('#cn'))$('#cn').onclick=async()=>{try{await ensure();failed.clear();fill();autoRc()}catch(e){setMm('No se pudo conectar el correo: '+(e.code||e.message))}};
     if($('#iv')){$('#iv').onclick=send(false);$('#rm').onclick=send(true)}
@@ -237,13 +265,19 @@ async function adminSession(code){
     if(first)unsubs.push(onSnapshot(collection(db,'sessions',code,s.mode==='account'?'votes':'log'),q=>{rows=q.docs.map(x=>({id:x.id,...x.data()}));upd()}));
     if(s.mode==='account')unsubs.push(onSnapshot(collection(db,'sessions',code,'receipts'),q=>{rec=new Set(q.docs.map(x=>x.id));upd()}));upd()}));
   timers.push(setInterval(()=>{if(built&&s&&emails!==null)fill()},60000));
+  unsubs.push(onSnapshot(collection(db,'directory'),q=>{dir=q.docs.map(d=>d.data()).sort((a,b)=>(a.name||a.email).localeCompare(b.name||b.email));dirOK=true;if(built&&acc())renderDir();upd()}));
   unsubs.push(onSnapshot(aRef(code),d=>{emails=d.data()?.emails||[];names=d.data()?.names||{};upd()}));
 }
 
 /* ---------- PANTALLA PÚBLICA ---------- */
-function fit(){const r=$('#ro');if(!r)return;for(let f=26;f>=8;f--){r.style.fontSize=f+'px';if(r.scrollHeight<=r.clientHeight+1)return}}
+function fit(){const r=$('#ro');if(!r)return;for(let f=26;f>=8;f--){r.style.fontSize=f+'px';if(r.scrollHeight<=r.clientHeight+1)break}
+  r.querySelectorAll('.nm').forEach(n=>{let f=1;n.style.fontSize='1em';while(n.scrollHeight>n.clientHeight+1&&f>.5){f-=.05;n.style.fontSize=f+'em'}})}
+function fitLists(){document.querySelectorAll('.stat ul').forEach(u=>{for(const n of [1,2,3])for(let f=30;f>=(n<3?12:8);f--){u.style.columnCount=n;u.style.fontSize=f+'px';if(u.scrollHeight<=u.clientHeight+1&&u.scrollWidth<=u.clientWidth+1)return}})}
+function fitHeads(){const hs=[...document.querySelectorAll('.stat h2')];if(!hs.length)return;let m=Math.min(96,innerWidth*.06);hs.forEach(h=>h.style.fontSize=m+'px');
+  hs.forEach(h=>{let f=m;while(h.scrollWidth>h.clientWidth+1&&f>12){f-=2;h.style.fontSize=f+'px'}m=Math.min(m,f)});hs.forEach(h=>h.style.fontSize=m+'px')}
+function fitAll(){fit();fitLists();fitHeads()}
 function tv(code){
-  let s=null,t=null,members=[],board=[],unT=0,unR=0,lastE=null;
+  let s=null,t=null,members=[],board=[],unT=0,unR=0,lastE=null,res=null,unS=0;
   const subT=()=>{if(unT)return;unT=1;unsubs.push(onSnapshot(tRef(code),d=>{t=d.data();draw()},()=>{unT=0;timers.push(setTimeout(()=>{if(s&&(s.revealed||isEnded(s)))subT()},2000))}))};
   const draw=()=>{
     if(!s){shell('<p>Conectando…</p>','tv');return}
@@ -253,14 +287,19 @@ function tv(code){
     const bar=pct===null?'':`<div class="bar"><div class="t"><span>Participación: ${s.total} de ${s.expected}</span><b>${pct}%</b></div><div class="tr"><div class="f" style="width:${pct}%"></div></div></div>`;
     let body;
     if(showRes){
-      const st=[['si','Sí',t?.si],['no','No',t?.no],['abs','Abstención',t?.abs]];if(s.expected>0)st.push(['sv','Sin voto',Math.max(0,s.expected-s.total)]);
-      body=`<div class="stats">${st.map(([k,l,n])=>`<div class="stat ${k}"><h2>${l}</h2><b>${n??0}</b></div>`).join('')}</div>`;
+      if(acc&&s.resultView==='names'&&res){
+        const cl=[['si','Sí',res.si],['no','No',res.no],['abs','Abstención',res.abs],['sv','Voto en blanco',res.blank]];
+        body=`<div class="stats lst">${cl.map(([k,l,a])=>`<div class="stat ${k}"><h2>${l}</h2><b>${(a||[]).length}</b><ul>${(a||[]).map(n=>`<li>${esc(n)}</li>`).join('')}</ul></div>`).join('')}</div>`;
+      }else{
+        const st=[['si','Sí',t?.si],['no','No',t?.no],['abs','Abstención',t?.abs]];if(s.expected>0)st.push(['sv','Voto en blanco',Math.max(0,s.expected-s.total)]);
+        body=`<div class="stats">${st.map(([k,l,n])=>`<div class="stat ${k}"><h2>${l}</h2><b>${n??0}</b></div>`).join('')}</div>`;
+      }
     }else if(acc){
       const bm=new Map(board.map(b=>[b.key,b]));
       body=`<div class="roster" id="ro">${members.map(m=>{const b=bm.get(m.k);return `<div class="m${b?' v':''}"><span class="av">${b?.photo?`<img src="${esc(b.photo)}" referrerpolicy="no-referrer" alt="">`:esc(UP(m.name).charAt(0))}</span><span class="nm">${esc(UP(b?.name||m.name))}</span>${b?'<i class="ck">✓</i>':''}</div>`}).join('')}</div>`;
     }else body=`<div class="big"><b>${s.total}</b><span>${s.total===1?'voto':'votos'}${ended?' · votación cerrada, esperando resultados':''}</span></div>`;
     const clock=s.status==='open'&&endAt(s)&&!ended?`<div class="clock" id="tm">⏱ ${left(s)}</div>`:'';
-    shell(`<div class="row2"><div><div class="q">${esc(s.question)||'Votación'}</div><div class="ctx">${esc(s.context)}</div></div>${clock}</div>${bar}${body}`,'tv');requestAnimationFrame(fit);
+    shell(`<div class="row2"><div><div class="q">${esc(s.question)||'Votación'}</div><div class="ctx">${esc(s.context)}</div></div>${clock}</div>${bar}${body}`,'tv');requestAnimationFrame(fitAll);
   };
   timers.push(setInterval(()=>{if(!s)return;const e=isEnded(s);if(e!==lastE)draw();else if($('#tm'))$('#tm').textContent='⏱ '+left(s)},1000));
   unsubs.push(onSnapshot(sRef(code),snap=>{
@@ -268,6 +307,7 @@ function tv(code){
     if(s&&s.mode==='account'&&!unR){unR=1;
       unsubs.push(onSnapshot(rRef(code),d=>{members=d.data()?.members||[];draw()}));
       unsubs.push(onSnapshot(collection(db,'sessions',code,'board'),q=>{board=q.docs.map(d=>d.data());draw()}))}
+    if(s&&s.resultView==='names'&&!unS){unS=1;unsubs.push(onSnapshot(doc(db,'sessions',code,'pub','results'),d=>{res=d.data()||null;draw()}))}
     if(s&&s.revealed)subT();draw();
   }));
 }
