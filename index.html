@@ -49,6 +49,21 @@ body.tv .q{color:#fff}body.tv .ctx{color:#BFD3EE}
 .stat h2{display:block;width:100%;text-align:center;white-space:nowrap;overflow:hidden}
 .stats.lst .stat{justify-content:flex-start;align-items:stretch;padding:10px 14px}.stats.lst .stat b{font-size:clamp(40px,6.5vw,100px);text-align:center;margin-bottom:6px}
 .stat ul{list-style:none;margin:0;padding:0;flex:1;min-height:0;overflow:hidden;column-fill:auto;column-gap:16px;text-align:left}.stat li{padding:2px 0;border-bottom:1px solid var(--line);break-inside:avoid;line-height:1.15}
+body{font-size:17px}[hidden]{display:none!important}
+.skip{position:absolute;left:-999px;top:0;background:#fff;color:var(--az);padding:10px 16px;z-index:50}.skip:focus{left:8px;top:8px}
+button,.btn{min-height:44px}a.btn{font-weight:600;border-radius:6px;padding:11px 18px;background:var(--az);color:#fff;text-decoration:none;display:inline-flex;align-items:center}
+.app{display:grid;grid-template-columns:230px minmax(0,1fr);gap:26px;max-width:1240px;margin:0 auto;padding:24px 18px 60px;position:relative;z-index:1}
+.side{position:sticky;top:20px;align-self:start;background:#fff;border:1px solid var(--line);border-radius:10px;padding:12px}
+.side button{display:block;width:100%;text-align:left;background:transparent;color:var(--ink);font-weight:600;padding:12px 14px;border-radius:8px;margin-bottom:4px}
+.side button[aria-current=page]{background:var(--az);color:#fff}.side button:not([aria-current=page]):hover{background:#EAF1FA}
+.side .alt{border:1px solid var(--az);color:var(--az)}.who{margin:2px 6px 10px;font-size:13px;color:var(--mut);word-break:break-all}
+.main h1{margin-top:0}.fs{border:1px solid var(--line);border-radius:8px;padding:12px 16px;margin:10px 0}.fs legend{font-weight:700;color:var(--az);padding:0 6px}
+.rad{display:flex;gap:12px;align-items:flex-start;font-weight:400;margin:8px 0;cursor:pointer}.rad input{width:22px;height:22px;margin-top:2px;flex:none}
+.optrow{display:flex;justify-content:space-between;align-items:center;gap:10px;border-bottom:1px solid var(--line)}.optrow .rad{margin:10px 0}
+.linkrow{display:flex;gap:28px;flex-wrap:wrap;align-items:center}.links{display:grid;gap:12px}.lk{display:flex;gap:10px;flex-wrap:wrap;align-items:center}.codeb{letter-spacing:.12em;font-size:20px}
+.b-bl{background:var(--ce);color:#06324a}.b-x1{background:var(--na)}.b-x2{background:#9056FF}.b-x3{background:#3B7DD8}.b-x4{background:#1E8E4A}
+@media(max-width:860px){.app{grid-template-columns:1fr}.side{position:static;display:flex;gap:6px;overflow-x:auto}.side button{width:auto;white-space:nowrap;margin:0}.who{display:none}}
+@media(prefers-reduced-motion:reduce){.bar .f{transition:none}}
 </style>
 </head>
 <body>
@@ -143,10 +158,25 @@ async function needAdmin(){
   if(!admCache[user.email]){shell(`<h1>Sin permiso</h1><p>La cuenta <b>${esc(user.email)}</b> no es administradora.</p><button class="alt" onclick="logout()">Cambiar de cuenta</button>`);return false}
   return true}
 
-async function createSession(mode){
-  const code=newCode();
-  await setDoc(sRef(code),{mode,question:'',context:'',status:'draft',revealed:false,expected:0,durationMin:0,closesAt:null,resultView:'counts',siteUrl:'',total:0,createdAt:serverTimestamp()});await setDoc(rRef(code),{members:[]});
-  await setDoc(tRef(code),{si:0,no:0,abs:0});await setDoc(aRef(code),{emails:[]});
+/* ---------- OPCIONES DE VOTO ---------- */
+const BUILT=[{id:'si',label:'Sí'},{id:'no',label:'No'},{id:'abs',label:'Abstención'},{id:'bl',label:'Voto en blanco'}];
+const OCOL={si:'#60EFD0',no:'#CD2E6C',abs:'#FFDE53',bl:'#00CDFF',x1:'#FF613E',x2:'#9056FF',x3:'#3B7DD8',x4:'#1E8E4A'};
+const optsOf=s=>s.options?.length?s.options:BUILT.slice(0,3);
+const lab=(s,id)=>optsOf(s).find(o=>o.id===id)?.label||id;
+const setRef=doc(db,'settings','options');
+async function getCat(){const d=(await getDoc(setRef).catch(()=>null))?.data();return{defaults:d?.defaults||['si','no','abs'],custom:d?.custom||[]}}
+const catAll=c=>[...BUILT,...c.custom];
+const hdr=()=>`<header class="top"><img class="logo" src="${IMG.logoB}" alt="Universidad Andina del Cusco"><span>Sistema de elecciones</span></header>`;
+function appShell(items,secs,first,top='',extra=''){
+  document.body.className='';
+  root.innerHTML=`<a class="skip" href="#main">Saltar al contenido</a>${hdr()}<div class="app"><nav class="side" aria-label="Menú de secciones">${top}${items.map(i=>`<button type="button" data-t="${i.id}">${i.label}</button>`).join('')}${extra}</nav><main class="main" id="main" tabindex="-1">${Object.entries(secs).map(([k,v])=>`<section id="sec-${k}" aria-labelledby="h-${k}" hidden>${v}</section>`).join('')}</main></div>`;
+  const show=id=>{root.querySelectorAll('.side [data-t]').forEach(b=>b.setAttribute('aria-current',b.dataset.t===id?'page':'false'));root.querySelectorAll('main > section').forEach(x=>{x.hidden=x.id!=='sec-'+id});window.scrollTo(0,0)};
+  root.querySelectorAll('.side [data-t]').forEach(b=>b.onclick=()=>show(b.dataset.t));show(first);return show}
+
+async function createSession(mode,resultMode='names'){
+  const code=newCode(),cat=await getCat(),options=catAll(cat).filter(o=>cat.defaults.includes(o.id)),opts=options.length?options:BUILT.slice(0,3);
+  await setDoc(sRef(code),{mode,resultMode,question:'',context:'',status:'draft',revealed:false,expected:0,durationMin:0,closesAt:null,resultView:'counts',siteUrl:'',options:opts,enabled:opts.map(o=>o.id),total:0,createdAt:serverTimestamp()});
+  await setDoc(tRef(code),Object.fromEntries(['si','no','abs','bl','x1','x2','x3','x4'].map(k=>[k,0])));await setDoc(aRef(code),{emails:[]});await setDoc(rRef(code),{members:[]});
   location.hash=`#/admin/${code}`;
 }
 
@@ -164,47 +194,71 @@ window.del=delSession;
 
 async function adminHome(){
   if(!(await needAdmin()))return;
-  shell(`<div class="row"><h1 style="flex:1">Panel principal</h1><span class="mut">${esc(user.email)}</span><button class="alt" onclick="logout()">Salir</button></div>
-  <div class="grid"><button class="opt" onclick="mk('secret')">Nueva votación secreta<small>Una tablet compartida; la pantalla pública muestra el conteo y luego el resultado.</small></button>
-  <button class="opt b" onclick="mk('account')">Nueva votación con cuenta institucional<small>Cada asambleísta vota desde su celular; dashboard con nombres u oculto.</small></button></div>
-  <div class="card"><h2>Historial de votaciones</h2><div id="hist" class="mut">Cargando…</div></div>`);
+  const cat=await getCat();let defs=new Set(cat.defaults),custom=[...cat.custom];
+  const inicio=`<h1 id="h-inicio">Panel principal</h1>
+  <div class="grid">
+   <div class="card" style="margin:0"><h2>Voto secreto en tablet</h2><p class="mut">Una tablet compartida. Solo se guarda la hora de cada voto.</p><button id="n1" type="button">Crear votación secreta</button></div>
+   <div class="card" style="margin:0"><h2>Voto con cuenta institucional</h2>
+    <fieldset class="fs"><legend>¿Cómo se mostrarán los resultados?</legend>
+     <label class="rad"><input type="radio" name="rm" value="counts" checked><span><b>Voto secreto: solo conteo.</b> No se guarda qué eligió cada persona.</span></label>
+     <label class="rad"><input type="radio" name="rm" value="names"><span><b>Voto con listado.</b> Permite mostrar el listado de nombres por opción, además del conteo.</span></label></fieldset>
+    <button id="n2" type="button">Crear votación con cuenta</button></div></div>
+  <div class="card"><h2>Historial de votaciones</h2><div id="hist" class="mut">Cargando…</div></div>`;
+  const opciones=`<h1 id="h-opciones">Opciones de voto</h1>
+  <p class="mut">Estas son las opciones disponibles. Marca las que estarán activas por defecto en las nuevas votaciones; en cada votación podrás ajustarlas antes de abrirla.</p>
+  <div class="card"><div id="catlist"></div><h3>Agregar otra opción</h3><div class="row"><input id="nco" maxlength="30" placeholder="Por ejemplo: Aplazar" aria-label="Nombre de la nueva opción" style="max-width:320px"><button id="aco" type="button" class="alt">Agregar</button></div>
+   <p class="mut" id="cmsg" role="status" aria-live="polite">Puedes agregar hasta 4 opciones personalizadas.</p><button id="scat" type="button">Guardar opciones por defecto</button></div>
+  <p class="mut">Nota: el Estatuto de la UAC no menciona las opciones «Abstención» ni «Voto en blanco». Actívalas solo si la autoridad lo solicita.</p>`;
+  appShell([{id:'inicio',label:'Votaciones'},{id:'opciones',label:'Opciones de voto'}],{inicio,opciones},'inicio',`<p class="who">${esc(user.email)}</p>`,'<button type="button" class="alt" onclick="logout()" style="margin-top:10px;width:100%">Cerrar sesión</button>');
+  $('#n1').onclick=e=>{e.target.disabled=true;createSession('secret')};
+  $('#n2').onclick=e=>{e.target.disabled=true;createSession('account',document.querySelector('input[name=rm]:checked').value)};
+  const renderCat=()=>{$('#catlist').innerHTML=[...BUILT,...custom].map(o=>`<div class="optrow"><label class="rad"><input type="checkbox" data-o="${o.id}" ${defs.has(o.id)?'checked':''}><span>${esc(o.label)}</span></label>${o.id[0]==='x'?`<button type="button" class="danger sm" data-rm="${o.id}">Eliminar</button>`:''}</div>`).join('')};
+  const cmsg=t=>{$('#cmsg').textContent=t};renderCat();
+  $('#catlist').onchange=e=>{const c=e.target.closest('[data-o]');if(c)c.checked?defs.add(c.dataset.o):defs.delete(c.dataset.o)};
+  $('#catlist').onclick=e=>{const b=e.target.closest('[data-rm]');if(b){custom=custom.filter(x=>x.id!==b.dataset.rm);defs.delete(b.dataset.rm);renderCat()}};
+  $('#aco').onclick=()=>{const v=$('#nco').value.trim();if(!v)return;const id=['x1','x2','x3','x4'].find(k=>!custom.some(c=>c.id===k));if(!id){cmsg('Ya hay 4 opciones personalizadas. Elimina una para agregar otra.');return}custom.push({id,label:v});defs.add(id);$('#nco').value='';renderCat();cmsg('Opción agregada. Recuerda guardar.')};
+  $('#scat').onclick=async()=>{await setDoc(setRef,{defaults:[...defs],custom});cmsg('Guardado ✓')};
   unsubs.push(onSnapshot(collection(db,'sessions'),q=>{
     const r=q.docs.map(d=>({id:d.id,...d.data()})).sort((a,b)=>(b.createdAt?.toMillis?.()??9e15)-(a.createdAt?.toMillis?.()??9e15));
-    $('#hist').innerHTML=r.length?`<table><tr><th>Código</th><th>Tipo</th><th>Pregunta</th><th>Estado</th><th>Votos</th><th>Creada</th><th></th></tr>${r.map(s=>`<tr class="h" onclick="location.hash='#/admin/${s.id}'"><td><b>${s.id}</b></td><td>${s.mode==='account'?'Con cuenta':'Secreto'}</td><td>${esc(s.question)||'<i>Sin pregunta</i>'}</td><td>${{draft:'Borrador',open:'Abierta',closed:'Cerrada'}[s.status]}</td><td>${s.total}</td><td>${fmt(s.createdAt)}</td><td><button class="danger sm" onclick="event.stopPropagation();del('${s.id}')">Eliminar</button></td></tr>`).join('')}</table>`:'Aún no hay votaciones.';
+    $('#hist').innerHTML=r.length?`<div style="overflow-x:auto"><table><tr><th>Código</th><th>Tipo</th><th>Pregunta</th><th>Estado</th><th>Votos</th><th>Creada</th><th>Acciones</th></tr>${r.map(s=>`<tr><td><b>${s.id}</b></td><td>${s.mode==='account'?(s.resultMode==='counts'?'Con cuenta · secreto':'Con cuenta · listado'):'Secreto en tablet'}</td><td>${esc(s.question)||'<i>Sin pregunta</i>'}</td><td>${{draft:'Borrador',open:'Abierta',closed:'Cerrada'}[s.status]}</td><td>${s.total}</td><td>${fmt(s.createdAt)}</td><td><div class="row" style="flex-wrap:nowrap"><button type="button" class="sm" onclick="location.hash='#/admin/${s.id}'">Abrir</button><button type="button" class="danger sm" onclick="del('${s.id}')">Eliminar</button></div></td></tr>`).join('')}</table></div>`:'Aún no hay votaciones.';
   }));
 }
 
 async function adminSession(code){
   if(!(await needAdmin()))return;
-  let s=null,emails=null,names={},rows=[],built=false,dir=[],dirOK=false,sel=new Set(),selInit=false,rec=new Set(),busy=new Set(),failed=new Set(),mm='';
+  let s=null,emails=null,names={},rows=[],built=false,rec=new Set(),busy=new Set(),failed=new Set(),mm='',dir=[],dirOK=false,sel=new Set(),selInit=false,osel=new Set(),oInit=false,lastSt=null,show=null;
+  let cat=await getCat();
   const upd=()=>{if(!s||emails===null||!dirOK)return;if(!built)build();fill();autoRc()};
-  const acc=()=>s.mode==='account';
-  const patch=o=>updateDoc(sRef(code),o);
+  const acc=()=>s.mode==='account',patch=o=>updateDoc(sRef(code),o);
   const msg=t=>{const m=$('#msg');if(m)m.textContent=t};
-  const parse=()=>{const m={},nm={};$('#em').value.split('\n').forEach(l=>{const x=l.match(/^\s*([^\s;,]+@[^\s;,]+)\s*[;,\t ]*\s*(.*)$/);if(x){const e=x[1].toLowerCase();m[e]=1;if(x[2].trim())nm[e]=x[2].trim()}});return{emails:Object.keys(m),names:nm}};
   const nameOf=e=>dir.find(x=>x.email===e)?.name||names[e]||'';
   const parseLines=t=>t.split('\n').map(l=>l.match(/^\s*([^\s;,]+@[^\s;,]+)\s*[;,\t ]*\s*(.*)$/)).filter(Boolean).map(x=>({email:x[1].toLowerCase(),name:x[2].trim()}));
   function renderDir(){const d=$('#dir');if(!d)return;const f=($('#df')?.value||'').toLowerCase();
-    d.innerHTML=`<table><tr><th></th><th>Nombre</th><th>Correo</th><th></th></tr>${dir.filter(x=>(x.name+' '+x.email).toLowerCase().includes(f)).map(x=>`<tr><td><input type="checkbox" class="ck" data-e="${esc(x.email)}" ${sel.has(x.email)?'checked':''} style="width:auto"></td><td>${esc(x.name)}</td><td>${esc(x.email)}</td><td><button type="button" class="danger sm" data-del="${esc(x.email)}">Quitar</button></td></tr>`).join('')}</table>`;
+    d.innerHTML=`<table><tr><th scope="col">Participa</th><th scope="col">Nombre</th><th scope="col">Correo</th><th scope="col"></th></tr>${dir.filter(x=>(x.name+' '+x.email).toLowerCase().includes(f)).map(x=>`<tr><td><input type="checkbox" class="ck" data-e="${esc(x.email)}" aria-label="Participa ${esc(x.name||x.email)}" ${sel.has(x.email)?'checked':''} style="width:22px;height:22px"></td><td>${esc(x.name)}</td><td>${esc(x.email)}</td><td><button type="button" class="danger sm" data-del="${esc(x.email)}">Quitar</button></td></tr>`).join('')}</table>`;
     $('#sc').textContent=`Marcados: ${[...sel].filter(e=>dir.some(x=>x.email===e)).length} de ${dir.length}`}
   function wireDir(){
     $('#df').oninput=renderDir;$('#sa').onclick=()=>{dir.forEach(x=>sel.add(x.email));renderDir()};$('#sn').onclick=()=>{sel.clear();renderDir()};
     $('#dir').onchange=e=>{const c=e.target.closest('.ck');if(c){c.checked?sel.add(c.dataset.e):sel.delete(c.dataset.e);renderDir()}};
     $('#dir').onclick=async e=>{const b=e.target.closest('[data-del]');if(b&&confirm('¿Quitar a esta persona del listado general?')){sel.delete(b.dataset.del);await deleteDoc(doc(db,'directory',b.dataset.del))}};
     $('#ad').onclick=async()=>{const l=parseLines($('#na').value);if(!l.length)return;for(let i=0;i<l.length;i+=400){const w=writeBatch(db);l.slice(i,i+400).forEach(x=>w.set(doc(db,'directory',x.email),x));await w.commit()}l.forEach(x=>sel.add(x.email));$('#na').value='';renderDir()}}
+  function renderOpts(){const o=$('#olist');if(!o)return;const dis=s.status!=='draft';
+    o.innerHTML=catAll(cat).map(x=>`<label class="rad"><input type="checkbox" data-o="${x.id}" ${osel.has(x.id)?'checked':''} ${dis?'disabled':''}><span>${esc(x.label)}</span></label>`).join('');
+    $('#aoc').disabled=dis;$('#nco2').disabled=dis}
   async function publishNames(){
-    const L={si:[],no:[],abs:[],blank:[]},ve=new Set(rows.map(r=>r.email));
+    const L={},ve=new Set(rows.map(r=>r.email));optsOf(s).forEach(o=>L[o.id]=[]);
     rows.forEach(r=>{if(L[r.choice])L[r.choice].push(UP(r.name))});
-    emails.filter(e=>!ve.has(e)).forEach(e=>L.blank.push(UP(names[e]||e.split('@')[0])));
-    Object.values(L).forEach(a=>a.sort((a,b)=>a.localeCompare(b)));
-    await setDoc(doc(db,'sessions',code,'pub','results'),{...L,at:serverTimestamp()});await patch({resultView:'names'})}
+    const nov=emails.filter(e=>!ve.has(e)).map(e=>UP(names[e]||e.split('@')[0]));
+    Object.values(L).forEach(a=>a.sort((a,b)=>a.localeCompare(b)));nov.sort((a,b)=>a.localeCompare(b));
+    await setDoc(doc(db,'sessions',code,'pub','results'),{lists:L,nov,at:serverTimestamp()});await patch({resultView:'names'})}
   async function save(){
+    const chosen=catAll(cat).filter(x=>osel.has(x.id));
+    if(!chosen.length){msg('Elige al menos una opción de voto.');return false}
     const p={emails:acc()?[...sel]:[],names:{}},members=[];p.emails.forEach(e=>{const n=nameOf(e);if(n)p.names[e]=n});
     for(const e of p.emails)members.push({k:await sha(e),name:p.names[e]||e.split('@')[0],auto:!p.names[e]});
     members.sort((a,b)=>a.name.localeCompare(b.name));
-    await patch({question:$('#q').value.trim(),context:$('#x').value.trim(),expected:acc()?p.emails.length:Math.max(0,+$('#ex').value||0),durationMin:Math.max(0,+$('#du').value||0),siteUrl:base()});
+    await patch({question:$('#q').value.trim(),context:$('#x').value.trim(),expected:acc()?p.emails.length:Math.max(0,+$('#ex').value||0),durationMin:Math.max(0,+$('#du').value||0),siteUrl:base(),...(s.status==='draft'?{options:chosen,enabled:chosen.map(x=>x.id)}:{})});
     if(acc()){await setDoc(aRef(code),{emails:p.emails,names:p.names});await setDoc(rRef(code),{members})}
-  }
+    return true}
   async function autoRc(){
     if(!acc()||!s.autoReceipts||!mailOK())return;
     for(const r of rows){if(!r.id||rec.has(r.id)||busy.has(r.id)||failed.has(r.id))continue;busy.add(r.id);
@@ -214,56 +268,75 @@ async function adminSession(code){
   }
   function build(){
     built=true;const vlink=`${base()}#/${acc()?'c':'v'}/${code}`,tvlink=`${base()}#/tv/${code}`;
-    shell(`<div class="row"><button class="alt" onclick="location.hash='#/admin'">← Panel</button><h1 style="flex:1;margin:0">${acc()?'Voto con cuenta institucional':'Voto secreto'}</h1><span id="pill" class="pill"></span></div>
-    <div class="card"><div class="mut">Código de la sesión</div><div class="code">${code}</div>
-     <p>Pantalla pública: <a href="${tvlink}" target="_blank">${tvlink}</a><br>${acc()?'Enlace para asambleístas':'Enlace de la tablet'}: <a href="${vlink}" target="_blank">${vlink}</a></p><div id="qr"></div></div>
-    <div class="card"><label for="q">Pregunta o título de la votación</label><input id="q" value="${esc(s.question)}">
-     <label for="x">Contexto (opcional)</label><textarea id="x" rows="3">${esc(s.context)}</textarea>
-     ${acc()?`<label>Asambleístas de esta votación (marca a quienes participarán)</label>
-     <div class="row"><input id="df" placeholder="Buscar por nombre o correo" style="max-width:260px"><button class="alt sm" id="sa" type="button">Marcar todos</button><button class="alt sm" id="sn" type="button">Desmarcar todos</button><span id="sc" class="mut"></span></div>
-     <div id="dir" style="max-height:340px;overflow:auto;margin-top:8px"></div>
-     <details style="margin-top:12px" ${dir.length?'':'open'}><summary style="cursor:pointer;font-weight:600">Agregar asambleístas al listado</summary><p class="mut" style="margin:8px 0 4px">Una línea por persona: correo y luego el nombre. Se guardan en el listado general y quedan marcados.</p><textarea id="na" rows="4" placeholder="juan.perez@uandina.edu.pe  Juan Pérez Quispe"></textarea><button class="alt" id="ad" type="button" style="margin-top:8px">Agregar al listado y marcar</button></details>`
-     :`<label for="ex">Asambleístas esperados (opcional, muestra una barra de avance)</label><input id="ex" type="number" min="0" value="${s.expected||''}" style="max-width:200px">`}
-     <label for="du">Tiempo para votar en minutos (opcional; vacío = sin límite)</label><input id="du" type="number" min="0" value="${s.durationMin||''}" style="max-width:200px">
-     <div class="row" style="margin-top:14px"><button id="sv">Guardar</button><span id="msg" class="mut"></span></div></div>
-    <div class="card" id="ctl"></div><div class="card" id="reg"></div>`);
-    new QRCode($('#qr'),{text:vlink,width:170,height:170});
+    if(!oInit){oInit=true;osel=new Set(optsOf(s).map(o=>o.id))}
     if(!selInit){selInit=true;sel=new Set(emails.length?emails:dir.map(d=>d.email))}
-    if(acc()){wireDir();renderDir()}
-    $('#sv').onclick=async()=>{await save();msg('Guardado');setTimeout(()=>msg(''),2500)};
+    const tipo=acc()?(s.resultMode==='counts'?'Voto secreto: solo conteo. No se guarda qué eligió cada persona.':'Con listado de nombres: al terminar puedes mostrar el conteo o el listado por opción.'):'Voto en tablet compartida: solo se guarda la fecha y hora de cada voto.';
+    const panel=`<div class="row2"><h1 id="h-panel">${acc()?'Voto con cuenta institucional':'Voto secreto en tablet'}</h1><span id="pill" class="pill"></span></div><p class="mut">${tipo}</p>
+     <div class="card"><h2>Enlaces</h2><div class="linkrow"><div class="links">
+      <div class="lk"><a class="btn" href="${tvlink}" target="_blank" rel="noopener">Pantalla TV</a><button type="button" class="alt" data-copy="${tvlink}">Copiar enlace</button></div>
+      <div class="lk"><a class="btn" href="${vlink}" target="_blank" rel="noopener">${acc()?'Enlace para asambleístas':'Enlace de la tablet'}</a><button type="button" class="alt" data-copy="${vlink}">Copiar enlace</button></div>
+      <p class="mut" style="margin:0">Código de la votación: <b class="codeb">${code}</b></p></div><div id="qr" role="img" aria-label="Código QR del enlace para votar"></div></div></div>
+     <div class="card" id="ctl"></div>`;
+    const config=`<h1 id="h-config">Configuración de la votación</h1><div class="card"><label for="q">Pregunta o título</label><input id="q" value="${esc(s.question)}">
+     <label for="x">Contexto (opcional)</label><textarea id="x" rows="3">${esc(s.context)}</textarea>
+     ${acc()?'':`<label for="ex">Asambleístas esperados (opcional; muestra una barra de avance)</label><input id="ex" type="number" min="0" value="${s.expected||''}" style="max-width:220px">`}
+     <label for="du">Tiempo para votar, en minutos (opcional)</label><input id="du" type="number" min="0" value="${s.durationMin||''}" style="max-width:220px">
+     <fieldset class="fs" style="margin-top:16px"><legend>Opciones de voto que verán los asambleístas</legend><div id="olist"></div>
+      <div class="row" style="margin-top:10px"><input id="nco2" maxlength="30" placeholder="Otra opción (por ejemplo: Aplazar)" aria-label="Nombre de la nueva opción" style="max-width:300px"><button type="button" class="alt" id="aoc">Agregar opción</button></div>
+      <p class="mut" style="margin:6px 0 0">Las opciones se bloquean al abrir la votación.</p></fieldset>
+     <div class="row" style="margin-top:16px"><button id="sv" type="button">Guardar cambios</button><span id="msg" class="mut" role="status" aria-live="polite"></span></div></div>`;
+    const asam=`<h1 id="h-asam">Asambleístas</h1><div class="card"><p class="mut" style="margin-top:0">Marca a quienes participarán en esta votación. Los marcados pueden votar y reciben la invitación.</p>
+     <div class="row"><input id="df" placeholder="Buscar por nombre o correo" aria-label="Buscar asambleísta" style="max-width:280px"><button class="alt sm" id="sa" type="button">Marcar todos</button><button class="alt sm" id="sn" type="button">Desmarcar todos</button><span id="sc" class="mut" role="status"></span></div>
+     <div id="dir" style="max-height:420px;overflow:auto;margin-top:10px"></div>
+     <details style="margin-top:14px" ${dir.length?'':'open'}><summary style="cursor:pointer;font-weight:600">Agregar asambleístas al listado</summary><p class="mut" style="margin:8px 0 4px">Una línea por persona: correo y luego el nombre. Se guardan en el listado general y quedan marcados.</p><textarea id="na" rows="4" aria-label="Asambleístas nuevos" placeholder="juan.perez@uandina.edu.pe  Juan Pérez Quispe"></textarea><button class="alt" id="ad" type="button" style="margin-top:8px">Agregar al listado y marcar</button></details></div>`;
+    const reg=`<h1 id="h-reg">Registro de votos</h1><div class="card" id="reg"></div>`;
+    const items=[{id:'panel',label:'Panel'},{id:'config',label:'Configuración'},...(acc()?[{id:'asam',label:'Asambleístas'}]:[]),{id:'reg',label:'Registro'}];
+    show=appShell(items,{panel,config,...(acc()?{asam}:{}),reg},'panel','<button type="button" class="alt" onclick="location.hash=\'#/admin\'" style="width:100%;margin-bottom:8px">← Volver al panel</button>');
+    new QRCode($('#qr'),{text:vlink,width:170,height:170});
+    root.querySelectorAll('[data-copy]').forEach(b=>b.onclick=async()=>{try{await navigator.clipboard.writeText(b.dataset.copy);const t=b.textContent;b.textContent='Copiado ✓';setTimeout(()=>b.textContent=t,1800)}catch{prompt('Copia el enlace:',b.dataset.copy)}});
+    $('#sv').onclick=async()=>{if(await save()){msg('Guardado ✓');setTimeout(()=>msg(''),2500)}};
+    $('#olist').onchange=e=>{const c=e.target.closest('[data-o]');if(c)c.checked?osel.add(c.dataset.o):osel.delete(c.dataset.o)};
+    $('#aoc').onclick=async()=>{const v=$('#nco2').value.trim();if(!v)return;const id=['x1','x2','x3','x4'].find(k=>!cat.custom.some(c=>c.id===k));
+      if(!id){msg('Ya hay 4 opciones personalizadas. Elimina una en «Opciones de voto» del panel principal.');return}
+      cat.custom.push({id,label:v});await setDoc(setRef,{defaults:cat.defaults,custom:cat.custom});osel.add(id);$('#nco2').value='';renderOpts()};
+    if(acc()){wireDir();renderDir()}renderOpts();lastSt=s.status;
   }
   function fill(){
     $('#pill').className='pill '+s.status;$('#pill').textContent={draft:'Borrador',open:isEnded(s)?'Tiempo cumplido':'Votación abierta',closed:'Votación cerrada'}[s.status];
-    $('#ctl').innerHTML=`<h2>Control · ${s.total} voto${s.total===1?'':'s'}</h2><div class="row"><button id="op" ${s.status==='open'?'disabled':''}>Abrir votación</button><button id="cl" class="alt" ${s.status!=='open'?'disabled':''}>Cerrar votación</button>${acc()?'<button id="cn" class="alt">'+(mailOK()?'Correo conectado ✓':'Conectar mi correo (Gmail)')+'</button><button id="iv" class="alt">Enviar invitaciones por correo</button><button id="rm" class="alt">Recordar a quienes faltan</button>':`<button id="rv" ${s.status!=='closed'||s.revealed?'disabled':''}>Mostrar resultados en pantalla</button>`}${isEnded(s)&&s.status!=='draft'?'<button id="mt" class="alt">Dar tiempo adicional</button>':''}${acc()&&isEnded(s)?`<button id="v1" class="alt">${s.resultView==='names'?'':'✓ '}Mostrar solo conteo</button><button id="v2" class="alt">${s.resultView==='names'?'✓ ':''}Mostrar listado con nombres</button>`:''}<button class="danger" id="dl" style="margin-left:auto">Eliminar votación</button></div>${acc()?`<p class="mut" id="mm" style="margin:10px 0 0">${esc(mm||(mailOK()?'Las constancias se envían solas mientras este panel esté abierto.':'Conecta tu correo para enviar invitaciones y constancias automáticas. La conexión dura cerca de 1 hora.'))}</p>`:''}`;
+    if(lastSt!==s.status){lastSt=s.status;renderOpts()}
+    const names_ok=acc()&&s.resultMode!=='counts'&&isEnded(s);
+    $('#ctl').innerHTML=`<h2>Control · ${s.total} voto${s.total===1?'':'s'}</h2><div class="row"><button id="op" ${s.status==='open'?'disabled':''}>Abrir votación</button><button id="cl" class="alt" ${s.status!=='open'?'disabled':''}>Cerrar votación</button>${acc()?'<button id="cn" class="alt">'+(mailOK()?'Correo conectado ✓':'Conectar mi correo (Gmail)')+'</button><button id="iv" class="alt">Enviar invitaciones por correo</button><button id="rm" class="alt">Recordar a quienes faltan</button>':`<button id="rv" ${s.status!=='closed'||s.revealed?'disabled':''}>Mostrar resultados en pantalla</button>`}
+     ${isEnded(s)&&s.status!=='draft'?'<button id="mt" class="alt">Dar tiempo adicional</button>':''}${names_ok?`<button id="v1" class="alt">${s.resultView==='names'?'':'✓ '}Mostrar solo conteo</button><button id="v2" class="alt">${s.resultView==='names'?'✓ ':''}Mostrar listado con nombres</button>`:''}<button class="danger" id="dl" style="margin-left:auto">Eliminar votación</button></div>${acc()?`<p class="mut" id="mm" role="status" aria-live="polite" style="margin:10px 0 0">${esc(mm||(mailOK()?'Las constancias se envían solas mientras este panel esté abierto.':'Conecta tu correo para enviar invitaciones y constancias automáticas. La conexión dura cerca de 1 hora.'))}</p>`:''}`;
+    const setMm=t=>{mm=t;const m=$('#mm');if(m)m.textContent=t};
     $('#dl').onclick=()=>delSession(code);
     if($('#mt'))$('#mt').onclick=async()=>{const m=Math.floor(+prompt('¿Cuántos minutos adicionales quieres dar para votar?','5'));if(!m||m<1)return;
       await deleteDoc(doc(db,'sessions',code,'pub','results')).catch(()=>{});await patch({status:'open',revealed:false,resultView:'counts',closesAt:Timestamp.fromMillis(Date.now()+m*60000)})};
     if($('#v1')){$('#v1').onclick=()=>patch({resultView:'counts'});$('#v2').onclick=publishNames}
-    $('#op').onclick=async()=>{await save();const d=Math.max(0,+$('#du').value||0);await patch({status:'open',closesAt:d?Timestamp.fromMillis(Date.now()+d*60000):null})};
+    $('#op').onclick=async()=>{if(!(await save()))return;const d=Math.max(0,+$('#du').value||0);await patch({status:'open',closesAt:d?Timestamp.fromMillis(Date.now()+d*60000):null})};
     $('#cl').onclick=()=>patch({status:'closed'});if($('#rv'))$('#rv').onclick=()=>patch({revealed:true});
-    const setMm=t=>{mm=t;const m=$('#mm');if(m)m.textContent=t};
     const ensure=async()=>{if(!mailOK()){await connectMail();failed.clear();await patch({autoReceipts:true})}};
     const send=pending=>async()=>{
       if(!confirm(pending?'¿Enviar un recordatorio a quienes aún no votaron?':`¿Enviar la invitación a los ${sel.size} asambleístas marcados?`))return;
       try{await ensure()}catch(e){setMm('No se pudo conectar el correo: '+(e.code||e.message));return}
-      await save();const voted=new Set(rows.map(x=>x.email)),list=[...sel].filter(e=>!pending||!voted.has(e));let ok=0,bad=0,last='';
+      if(!(await save()))return;const voted=new Set(rows.map(x=>x.email)),list=[...sel].filter(e=>!pending||!voted.has(e));let ok=0,bad=0,last='';
       for(const e of list){setMm(`Enviando ${ok+bad+1} de ${list.length}…`);
         try{await sendMail(e,(pending?'Recordatorio: ':'Invitación a votar: ')+s.question,inviteHtml(s,nameOf(e),e,`${base()}#/c/${code}`,code,pending));ok++}catch(x){bad++;last=x.message}}
       setMm(`Correos enviados: ${ok}${bad?` · con error: ${bad} (${last})`:''}`)};
     if($('#cn'))$('#cn').onclick=async()=>{try{await ensure();failed.clear();fill();autoRc()}catch(e){setMm('No se pudo conectar el correo: '+(e.code||e.message))}};
     if($('#iv')){$('#iv').onclick=send(false);$('#rm').onclick=send(true)}
-    const r=[...rows].sort((a,b)=>ms(a)-ms(b));
+    const r=[...rows].sort((a,b)=>ms(a)-ms(b)),showChoice=acc()&&s.resultMode!=='counts';
     if(acc()){
       const ve=new Set(r.map(x=>x.email)),falt=emails.filter(e=>!ve.has(e));
-      $('#reg').innerHTML=`<h2>Registro · votaron ${r.length} de ${emails.length} · faltan ${falt.length}</h2><div class="two"><div><h3>Ya votaron</h3>${r.length?`<table><tr><th>Nombre</th><th>Cuenta</th><th>Fecha y hora</th><th>Voto</th></tr>${r.map(x=>`<tr><td>${esc(UP(x.name))}</td><td>${esc(x.email)}</td><td>${fmt(x.at)}</td><td>${LABEL[x.choice]||''}</td></tr>`).join('')}</table>`:'<p class="mut">Nadie ha votado aún.</p>'}</div>
+      $('#reg').innerHTML=`<h2>Votaron ${r.length} de ${emails.length} · faltan ${falt.length}</h2><div class="two"><div><h3>Ya votaron</h3>${r.length?`<div style="overflow-x:auto"><table><tr><th scope="col">Nombre</th><th scope="col">Cuenta</th><th scope="col">Fecha y hora</th>${showChoice?'<th scope="col">Voto</th>':''}</tr>${r.map(x=>`<tr><td>${esc(UP(x.name))}</td><td>${esc(x.email)}</td><td>${fmt(x.at)}</td>${showChoice?`<td>${esc(lab(s,x.choice))}</td>`:''}</tr>`).join('')}</table></div>`:'<p class="mut">Nadie ha votado aún.</p>'}</div>
       <div><h3>Faltan por votar</h3>${falt.length?`<ul class="pl">${falt.map(e=>`<li>${esc(names[e]?names[e]+' · ':'')}${esc(e)}</li>`).join('')}</ul>`:'<p class="mut">No falta nadie.</p>'}</div></div>`;
     }else{
-      $('#reg').innerHTML=`<h2>Registro de votos · ${r.length}</h2><p class="mut">Solo se guarda la fecha y hora (hora del servidor), nunca la opción elegida.</p>${r.length?`<table><tr><th>N.º</th><th>Fecha y hora</th></tr>${r.map((x,i)=>`<tr><td>${i+1}</td><td>${fmt(x.at)}</td></tr>`).join('')}</table>`:''}`;
+      $('#reg').innerHTML=`<h2>${r.length} voto${r.length===1?'':'s'} registrado${r.length===1?'':'s'}</h2><p class="mut">Solo se guarda la fecha y hora (hora del servidor), nunca la opción elegida.</p>${r.length?`<table><tr><th scope="col">N.º</th><th scope="col">Fecha y hora</th></tr>${r.map((x,i)=>`<tr><td>${i+1}</td><td>${fmt(x.at)}</td></tr>`).join('')}</table>`:''}`;
     }
   }
   unsubs.push(onSnapshot(sRef(code),d=>{if(!d.exists()){shell('<p class="err">Sesión no encontrada.</p>');return}const first=!s;s=d.data();
-    if(first)unsubs.push(onSnapshot(collection(db,'sessions',code,s.mode==='account'?'votes':'log'),q=>{rows=q.docs.map(x=>({id:x.id,...x.data()}));upd()}));
-    if(s.mode==='account')unsubs.push(onSnapshot(collection(db,'sessions',code,'receipts'),q=>{rec=new Set(q.docs.map(x=>x.id));upd()}));upd()}));
+    if(first){unsubs.push(onSnapshot(collection(db,'sessions',code,s.mode==='account'?'votes':'log'),q=>{rows=q.docs.map(x=>({id:x.id,...x.data()}));upd()}));
+      if(s.mode==='account')unsubs.push(onSnapshot(collection(db,'sessions',code,'receipts'),q=>{rec=new Set(q.docs.map(x=>x.id));upd()}))}
+    upd()}));
   timers.push(setInterval(()=>{if(built&&s&&emails!==null)fill()},60000));
   unsubs.push(onSnapshot(collection(db,'directory'),q=>{dir=q.docs.map(d=>d.data()).sort((a,b)=>(a.name||a.email).localeCompare(b.name||b.email));dirOK=true;if(built&&acc())renderDir();upd()}));
   unsubs.push(onSnapshot(aRef(code),d=>{emails=d.data()?.emails||[];names=d.data()?.names||{};upd()}));
@@ -283,16 +356,17 @@ function tv(code){
     if(!s){shell('<p>Conectando…</p>','tv');return}
     const acc=s.mode==='account',ended=isEnded(s);lastE=ended;
     const showRes=s.revealed||(acc&&ended);if(showRes)subT();
+    const opts=optsOf(s),colr=id=>OCOL[id]||'#8A97AA';
     const pct=s.expected>0?Math.min(100,Math.round(s.total/s.expected*100)):null;
     const bar=pct===null?'':`<div class="bar"><div class="t"><span>Participación: ${s.total} de ${s.expected}</span><b>${pct}%</b></div><div class="tr"><div class="f" style="width:${pct}%"></div></div></div>`;
     let body;
     if(showRes){
-      if(acc&&s.resultView==='names'&&res){
-        const cl=[['si','Sí',res.si],['no','No',res.no],['abs','Abstención',res.abs],['sv','Voto en blanco',res.blank]];
-        body=`<div class="stats lst">${cl.map(([k,l,a])=>`<div class="stat ${k}"><h2>${l}</h2><b>${(a||[]).length}</b><ul>${(a||[]).map(n=>`<li>${esc(n)}</li>`).join('')}</ul></div>`).join('')}</div>`;
+      if(acc&&s.resultMode!=='counts'&&s.resultView==='names'&&res?.lists){
+        const cl=[...opts.map(o=>[o.id,o.label,res.lists[o.id]||[]]),['sv','Sin voto',res.nov||[]]];
+        body=`<div class="stats lst">${cl.map(([k,l,a])=>`<div class="stat" style="border-color:${colr(k)}"><h2>${esc(l)}</h2><b>${a.length}</b><ul>${a.map(n=>`<li>${esc(n)}</li>`).join('')}</ul></div>`).join('')}</div>`;
       }else{
-        const st=[['si','Sí',t?.si],['no','No',t?.no],['abs','Abstención',t?.abs]];if(s.expected>0)st.push(['sv','Voto en blanco',Math.max(0,s.expected-s.total)]);
-        body=`<div class="stats">${st.map(([k,l,n])=>`<div class="stat ${k}"><h2>${l}</h2><b>${n??0}</b></div>`).join('')}</div>`;
+        const st=opts.map(o=>[o.id,o.label,t?.[o.id]]);if(s.expected>0)st.push(['sv','Sin voto',Math.max(0,s.expected-s.total)]);
+        body=`<div class="stats">${st.map(([k,l,n])=>`<div class="stat" style="border-color:${colr(k)}"><h2>${esc(l)}</h2><b>${n??0}</b></div>`).join('')}</div>`;
       }
     }else if(acc){
       const bm=new Map(board.map(b=>[b.key,b]));
@@ -319,9 +393,9 @@ function voteSecret(code){
     if(thanks){shell('<div class="thanks center"><h1>Muchas gracias por su voto</h1><p class="mut">Su voto fue registrado. Espere a que se habilite el siguiente voto.</p></div>');key='';return}
     if(!s||s.mode!=='secret'){shell('<p class="err">Código no válido.</p>');return}
     if(s.status!=='open'||isEnded(s)){shell(`<h1>${s.status==='draft'?'La votación aún no está abierta':'La votación ha terminado'}</h1>`);key='';return}
-    const k=s.question+s.context;if(k===key)return;key=k;
+    const k=s.question+s.context+JSON.stringify(s.options||'');if(k===key)return;key=k;
     shell(`<div class="hello">Bienvenido, asambleísta</div><div class="q">${esc(s.question)}</div><div class="ctx">${esc(s.context)}</div>
-    <div class="vote">${['si','no','abs'].map(c=>`<button class="b-${c}" data-k="${c}">${LABEL[c]}</button>`).join('')}</div>`);
+    <div class="vote">${optsOf(s).map(o=>`<button class="b-${o.id}" data-k="${o.id}">${esc(o.label)}</button>`).join('')}</div>`);
     root.querySelectorAll('[data-k]').forEach(b=>b.onclick=async()=>{
       if(busy)return;busy=true;root.querySelectorAll('button').forEach(x=>x.disabled=true);
       try{const w=writeBatch(db);w.update(tRef(code),{[b.dataset.k]:increment(1)});w.update(sRef(code),{total:increment(1)});w.set(doc(collection(db,'sessions',code,'log')),{at:serverTimestamp()});await w.commit();
@@ -345,16 +419,16 @@ async function voteAccount(code){
   const render=()=>{
     if(done||!S)return;
     if(S.mode!=='account'){shell('<p class="err">Código no válido.</p>');return}
-    const e=isEnded(S),st=e?'E':S.status,k=st+S.question+S.context;
+    const e=isEnded(S),st=e?'E':S.status,k=st+S.question+S.context+JSON.stringify(S.options||'');
     if(k===k2){const tm=$('#tm');if(tm&&!e)tm.textContent='⏱ '+left(S);return}k2=k;
     if(S.status==='draft'){shell('<h1>Espera a que se abra la votación</h1>');return}
     if(e){shell('<h1>La votación ha terminado</h1>');return}
     shell(`<div class="row2"><div class="hello">Bienvenido, ${name}</div>${endAt(S)?`<div class="clock" id="tm" style="color:var(--az);font-size:22px">⏱ ${left(S)}</div>`:''}</div><p class="mut" style="margin:0 0 14px">Sistema de elecciones</p><div class="q">${esc(S.question)}</div><div class="ctx">${esc(S.context)}</div>
-    <div class="vote">${['si','no','abs'].map(c=>`<button class="b-${c}" data-k="${c}">${LABEL[c]}</button>`).join('')}</div>`);
+    <div class="vote">${optsOf(S).map(o=>`<button class="b-${o.id}" data-k="${o.id}">${esc(o.label)}</button>`).join('')}</div>`);
     root.querySelectorAll('[data-k]').forEach(b=>b.onclick=async()=>{
       root.querySelectorAll('button').forEach(x=>x.disabled=true);
-      const c=b.dataset.k,w=writeBatch(db);
-      w.set(vRef,{choice:c,at:serverTimestamp(),email:em,name:nm});
+      const c=b.dataset.k,w=writeBatch(db),secret=S.resultMode==='counts';
+      w.set(vRef,secret?{at:serverTimestamp(),email:em,name:nm}:{choice:c,at:serverTimestamp(),email:em,name:nm});
       w.set(doc(db,'sessions',code,'board',user.uid),{key,name:UP(nm),photo:user.photoURL||null});
       w.update(tRef(code),{[c]:increment(1)});w.update(sRef(code),{total:increment(1)});
       try{await w.commit();done=true;thanks()}
