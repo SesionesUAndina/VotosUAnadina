@@ -64,6 +64,11 @@ button,.btn{min-height:44px}a.btn{font-weight:600;border-radius:6px;padding:11px
 .b-bl{background:var(--ce);color:#06324a}.b-x1{background:var(--na)}.b-x2{background:#9056FF}.b-x3{background:#3B7DD8}.b-x4{background:#1E8E4A}
 @media(max-width:860px){.app{grid-template-columns:1fr}.side{position:static;display:flex;gap:6px;overflow-x:auto}.side button{width:auto;white-space:nowrap;margin:0}.who{display:none}}
 @media(prefers-reduced-motion:reduce){.bar .f{transition:none}}
+select{font:inherit;width:100%;padding:10px 12px;border:1px solid var(--line);border-radius:6px;background:#fff}.sr{position:absolute;left:-999px}
+.okt{color:#0b7a5e}.bad{color:var(--li)}.warn{color:#8a6d00}.big2{font-size:clamp(26px,4vw,40px);font-weight:700;margin:6px 0 12px}
+.alertb{border:2px solid var(--am);background:#FFF8D6;border-radius:8px;padding:14px 16px;margin:12px 0}
+.verd{padding:8px 18px;border-radius:8px;font-weight:700;font-size:clamp(16px,2.2vw,30px);text-align:center;margin:6px 0}
+.verd.ok{background:var(--es);color:#0b3b32}.verd.no{background:var(--li);color:#fff}.verd.tie,.verd.dim{background:var(--am);color:#3d3300}
 </style>
 </head>
 <body>
@@ -138,7 +143,7 @@ window.addEventListener('resize',()=>fitAll());
 function route(){
   clear();routeSeq++;const [,p,a]=location.hash.split('/');
   if(p==='admin')return a?adminSession(a):adminHome();
-  if(p==='tv')return tv(a);if(p==='v')return voteSecret(a);if(p==='c')return voteAccount(a);
+  if(p==='d')return voteDirimente(a);if(p==='tv')return tv(a);if(p==='v')return voteSecret(a);if(p==='c')return voteAccount(a);
   home();
 }
 
@@ -166,6 +171,22 @@ const lab=(s,id)=>optsOf(s).find(o=>o.id===id)?.label||id;
 const setRef=doc(db,'settings','options');
 async function getCat(){const d=(await getDoc(setRef).catch(()=>null))?.data();return{defaults:d?.defaults||['si','no','abs'],custom:d?.custom||[]}}
 const catAll=c=>[...BUILT,...c.custom];
+function quorum(a,d){const v=d.filter(x=>x.vota!==false),L=a.legal||v.length,P=v.filter(x=>a.present?.[x.email]).length,Q=Math.floor(L/2)+1;return{L,P,Q,ok:P>=Q}}
+function verdict(s,t,a,d,dm){
+  const o=optsOf(s),si=t?.si||0,no=t?.no||0,q=a?quorum(a,d):null,C=q?q.P:(s.total||0),L=q?q.L:C,ac=s.acuerdo||'simple';
+  const need=ac==='dos_tercios_asistentes'?Math.ceil(2*C/3):ac==='dos_tercios_legal'?Math.ceil(2*L/3):Math.floor(C/2)+1;
+  const label={simple:'Mitad más uno de los concurrentes (Reglamento, Arts. 9 y 13)',dos_tercios_asistentes:'Dos tercios de los asistentes (Reglamento, Art. 14)',dos_tercios_legal:'Dos tercios del número legal de miembros (Estatuto, Art. 18)'}[ac];
+  const tie=o.some(x=>x.id==='si')&&o.some(x=>x.id==='no')&&si>0&&si===no;
+  let fin=si,fno=no;if(dm){dm.choice==='si'?fin++:fno++}
+  return{need,C,L,label,tie,si,no,fin,fno,base:q?'presentes':'votos emitidos',state:tie&&!dm?'EMPATE':(fin>=need?'APROBADO':'NO APROBADO')}}
+const dirimenteHtml=(s,link,code,v)=>mframe(mbody(`${mh('Voto dirimente')}<p style="margin:24px 0 0;font-size:15px;color:#44546a">Señor Rector</p>
+<p style="margin:14px auto 0;max-width:440px;font-size:15px;line-height:1.55;color:#33435a">La siguiente votación terminó en <strong>empate</strong>. De acuerdo con el Reglamento de la Asamblea Universitaria, le corresponde emitir el voto dirimente.</p>
+${mtable([...mvote(s),mrow('Resultado',`${esc(lab(s,'si'))}: <strong>${v.si}</strong> · ${esc(lab(s,'no'))}: <strong>${v.no}</strong>`),mrow('Código',`<strong>${code}</strong>`)])}
+<p style="margin:26px 0 0"><a href="${esc(link)}" style="color:#fff;text-transform:uppercase;letter-spacing:1px;font-weight:bold;background:#114278;padding:15px 34px;text-decoration:none;display:inline-block;font-size:15px">Emitir voto dirimente</a></p>
+<p style="margin:16px 0 0;font-size:12px;line-height:1.5;color:#6b7a90">Ingrese con su cuenta institucional. Si el botón no funciona, copie este enlace en su navegador:<br><span style="word-break:break-all">${esc(link)}</span></p>`));
+const dl=(name,text)=>{const b=new Blob(['\ufeff'+text],{type:'text/csv;charset=utf-8'}),a=document.createElement('a');a.href=URL.createObjectURL(b);a.download=name;a.click()};
+const csvRow=(...a)=>a.map(x=>`"${String(x??'').replace(/"/g,'""')}"`).join(';');
+
 const hdr=()=>`<header class="top"><img class="logo" src="${IMG.logoB}" alt="Universidad Andina del Cusco"><span>Sistema de elecciones</span></header>`;
 function appShell(items,secs,first,top='',extra=''){
   document.body.className='';
@@ -186,7 +207,7 @@ async function delSession(code){
   try{
     for(const sub of ['votes','log','board','receipts']){const sn=await getDocs(collection(db,'sessions',code,sub));
       for(let i=0;i<sn.docs.length;i+=400){const w=writeBatch(db);sn.docs.slice(i,i+400).forEach(x=>w.delete(x.ref));await w.commit()}}
-    await deleteDoc(rRef(code));await deleteDoc(doc(db,'sessions',code,'pub','results'));await deleteDoc(tRef(code));await deleteDoc(aRef(code));await deleteDoc(sRef(code));
+    await deleteDoc(rRef(code));await deleteDoc(doc(db,'sessions',code,'pub','results'));await deleteDoc(doc(db,'sessions',code,'pub','dirimente'));await deleteDoc(doc(db,'sessions',code,'pub','verdict'));await deleteDoc(tRef(code));await deleteDoc(aRef(code));await deleteDoc(sRef(code));
     location.hash='#/admin';
   }catch(e){alert('No se pudo eliminar: '+(e.code||e.message))}
 }
@@ -209,7 +230,9 @@ async function adminHome(){
   <div class="card"><div id="catlist"></div><h3>Agregar otra opción</h3><div class="row"><input id="nco" maxlength="30" placeholder="Por ejemplo: Aplazar" aria-label="Nombre de la nueva opción" style="max-width:320px"><button id="aco" type="button" class="alt">Agregar</button></div>
    <p class="mut" id="cmsg" role="status" aria-live="polite">Puedes agregar hasta 4 opciones personalizadas.</p><button id="scat" type="button">Guardar opciones por defecto</button></div>
   <p class="mut">Nota: el Estatuto de la UAC no menciona las opciones «Abstención» ni «Voto en blanco». Actívalas solo si la autoridad lo solicita.</p>`;
-  appShell([{id:'inicio',label:'Votaciones'},{id:'opciones',label:'Opciones de voto'}],{inicio,opciones},'inicio',`<p class="who">${esc(user.email)}</p>`,'<button type="button" class="alt" onclick="logout()" style="margin-top:10px;width:100%">Cerrar sesión</button>');
+  const asis=`<h1 id="h-asis">Registro de asistencia</h1><p class="mut">Marca a los presentes. Con esto el sistema calcula el quórum y la mayoría de cada votación.</p>
+  <div class="card"><div class="row"><label for="asel" class="sr">Sesión de asistencia</label><select id="asel" style="max-width:340px"></select><button id="anew" type="button" class="alt">Nueva sesión</button><button id="adel" type="button" class="danger sm">Eliminar sesión</button></div><div id="abody" style="margin-top:14px"></div></div>`;
+  appShell([{id:'inicio',label:'Votaciones'},{id:'asis',label:'Asistencia'},{id:'opciones',label:'Opciones de voto'}],{inicio,asis,opciones},'inicio',`<p class="who">${esc(user.email)}</p>`,'<button type="button" class="alt" onclick="logout()" style="margin-top:10px;width:100%">Cerrar sesión</button>');
   $('#n1').onclick=e=>{e.target.disabled=true;createSession('secret')};
   $('#n2').onclick=e=>{e.target.disabled=true;createSession('account',document.querySelector('input[name=rm]:checked').value)};
   const renderCat=()=>{$('#catlist').innerHTML=[...BUILT,...custom].map(o=>`<div class="optrow"><label class="rad"><input type="checkbox" data-o="${o.id}" ${defs.has(o.id)?'checked':''}><span>${esc(o.label)}</span></label>${o.id[0]==='x'?`<button type="button" class="danger sm" data-rm="${o.id}">Eliminar</button>`:''}</div>`).join('')};
@@ -218,6 +241,31 @@ async function adminHome(){
   $('#catlist').onclick=e=>{const b=e.target.closest('[data-rm]');if(b){custom=custom.filter(x=>x.id!==b.dataset.rm);defs.delete(b.dataset.rm);renderCat()}};
   $('#aco').onclick=()=>{const v=$('#nco').value.trim();if(!v)return;const id=['x1','x2','x3','x4'].find(k=>!custom.some(c=>c.id===k));if(!id){cmsg('Ya hay 4 opciones personalizadas. Elimina una para agregar otra.');return}custom.push({id,label:v});defs.add(id);$('#nco').value='';renderCat();cmsg('Opción agregada. Recuerda guardar.')};
   $('#scat').onclick=async()=>{await setDoc(setRef,{defaults:[...defs],custom});cmsg('Guardado ✓')};
+  let adir=[],alist2=[],acur=null;
+  const rAtt=()=>{const sl=$('#asel');if(!sl)return;if(!acur&&alist2[0])acur=alist2[0].id;
+    sl.innerHTML=alist2.map(a=>`<option value="${a.id}" ${a.id===acur?'selected':''}>${esc(a.name)}</option>`).join('')||'<option value="">Sin sesiones</option>';
+    const a=alist2.find(x=>x.id===acur);if(!a){$('#abody').innerHTML='<p class="mut">Crea una sesión de asistencia para comenzar.</p>';return}
+    const q=quorum(a,adir),f=($('#adf')?.value||'').toLowerCase();
+    $('#abody').innerHTML=`<p style="margin:0 0 10px">Presentes con voto: <b>${q.P}</b> de <b>${q.L}</b> (número legal) · quórum requerido: <b>${q.Q}</b> → <b class="${q.ok?'okt':'bad'}">${q.ok?'HAY QUÓRUM':'NO HAY QUÓRUM'}</b></p>
+    <div class="row"><label for="lg">Número legal de miembros</label><input id="lg" type="number" min="0" value="${a.legal||''}" placeholder="${adir.filter(m=>m.vota!==false).length}" style="max-width:130px"><button id="apall" type="button" class="alt sm">Marcar todos presentes</button><button id="apnone" type="button" class="alt sm">Limpiar</button><button id="acsv" type="button" class="alt sm">Exportar asistencia (Excel)</button></div>
+    <p class="mut" style="margin:8px 0">El número legal vacío usa el total de personas «Con voto» del listado. «Con voto» se desmarca para quienes solo tienen voz.</p>
+    <input id="adf" placeholder="Buscar" aria-label="Buscar asambleísta" value="${esc($('#adf')?.value||'')}" style="max-width:260px;margin-bottom:8px"><div style="max-height:460px;overflow:auto"><table><tr><th scope="col">Presente</th><th scope="col">Nombre</th><th scope="col">Correo</th><th scope="col">Con voto</th><th scope="col">Hora</th></tr>${adir.filter(m=>((m.name||'')+' '+m.email).toLowerCase().includes(f)).map(m=>{const t=a.present?.[m.email];return `<tr><td><input type="checkbox" data-p="${esc(m.email)}" aria-label="Presente ${esc(m.name||m.email)}" ${t?'checked':''} style="width:22px;height:22px"></td><td>${esc(m.name)}</td><td>${esc(m.email)}</td><td><input type="checkbox" data-v="${esc(m.email)}" aria-label="Con voto ${esc(m.name||m.email)}" ${m.vota!==false?'checked':''} style="width:22px;height:22px"></td><td>${t?new Date(t).toLocaleTimeString('es-PE',{hour12:false}):''}</td></tr>`}).join('')}</table></div>`;
+    if($('#adf')===document.activeElement||f){const i=$('#adf');i.focus();i.setSelectionRange(i.value.length,i.value.length)}};
+  $('#asel').onchange=e=>{acur=e.target.value;rAtt()};
+  $('#anew').onclick=async()=>{const n=prompt('Nombre de la sesión','Asamblea Universitaria '+new Date().toLocaleDateString('es-PE'));if(!n)return;const r=doc(collection(db,'asistencias'));await setDoc(r,{name:n.trim(),legal:0,present:{},createdAt:serverTimestamp()});acur=r.id};
+  $('#adel').onclick=async()=>{if(acur&&confirm('¿Eliminar esta sesión de asistencia?')){await deleteDoc(doc(db,'asistencias',acur));acur=null}};
+  $('#abody').oninput=e=>{if(e.target.id==='adf')rAtt()};
+  $('#abody').onchange=async e=>{const a=alist2.find(x=>x.id===acur);if(!a)return;const t=e.target;
+    if(t.dataset.p){const pr={...(a.present||{})};t.checked?pr[t.dataset.p]=Date.now():delete pr[t.dataset.p];await updateDoc(doc(db,'asistencias',acur),{present:pr})}
+    else if(t.dataset.v)await updateDoc(doc(db,'directory',t.dataset.v),{vota:t.checked});
+    else if(t.id==='lg')await updateDoc(doc(db,'asistencias',acur),{legal:Math.max(0,+t.value||0)})};
+  $('#abody').onclick=async e=>{const a=alist2.find(x=>x.id===acur);if(!a)return;const id=e.target.id;
+    if(id==='apall'){const pr={...(a.present||{})};adir.forEach(m=>{if(!pr[m.email])pr[m.email]=Date.now()});await updateDoc(doc(db,'asistencias',acur),{present:pr})}
+    if(id==='apnone'&&confirm('¿Limpiar la asistencia?'))await updateDoc(doc(db,'asistencias',acur),{present:{}});
+    if(id==='acsv'){const q=quorum(a,adir),L=[csvRow('REGISTRO DE ASISTENCIA'),csvRow('Sesión',a.name),csvRow('Número legal',q.L),csvRow('Presentes con voto',q.P),csvRow('Quórum requerido',q.Q),csvRow('Quórum',q.ok?'Sí':'No'),'',csvRow('Nombre','Correo','Con voto','Presente','Hora')];
+      adir.forEach(m=>{const t=a.present?.[m.email];L.push(csvRow(m.name,m.email,m.vota===false?'No':'Sí',t?'Sí':'No',t?new Date(t).toLocaleTimeString('es-PE',{hour12:false}):''))});dl('asistencia.csv',L.join('\r\n'))}};
+  unsubs.push(onSnapshot(collection(db,'directory'),q=>{adir=q.docs.map(d=>d.data()).sort((a,b)=>(a.name||a.email).localeCompare(b.name||b.email));rAtt()}));
+  unsubs.push(onSnapshot(collection(db,'asistencias'),q=>{alist2=q.docs.map(d=>({id:d.id,...d.data()})).sort((a,b)=>(b.createdAt?.toMillis?.()??9e15)-(a.createdAt?.toMillis?.()??9e15));if(acur&&!alist2.some(x=>x.id===acur))acur=null;rAtt()}));
   unsubs.push(onSnapshot(collection(db,'sessions'),q=>{
     const r=q.docs.map(d=>({id:d.id,...d.data()})).sort((a,b)=>(b.createdAt?.toMillis?.()??9e15)-(a.createdAt?.toMillis?.()??9e15));
     $('#hist').innerHTML=r.length?`<div style="overflow-x:auto"><table><tr><th>Código</th><th>Tipo</th><th>Pregunta</th><th>Estado</th><th>Votos</th><th>Creada</th><th>Acciones</th></tr>${r.map(s=>`<tr><td><b>${s.id}</b></td><td>${s.mode==='account'?(s.resultMode==='counts'?'Con cuenta · secreto':'Con cuenta · listado'):'Secreto en tablet'}</td><td>${esc(s.question)||'<i>Sin pregunta</i>'}</td><td>${{draft:'Borrador',open:'Abierta',closed:'Cerrada'}[s.status]}</td><td>${s.total}</td><td>${fmt(s.createdAt)}</td><td><div class="row" style="flex-wrap:nowrap"><button type="button" class="sm" onclick="location.hash='#/admin/${s.id}'">Abrir</button><button type="button" class="danger sm" onclick="del('${s.id}')">Eliminar</button></div></td></tr>`).join('')}</table></div>`:'Aún no hay votaciones.';
@@ -226,7 +274,7 @@ async function adminHome(){
 
 async function adminSession(code){
   if(!(await needAdmin()))return;
-  let s=null,emails=null,names={},rows=[],built=false,rec=new Set(),busy=new Set(),failed=new Set(),mm='',dir=[],dirOK=false,sel=new Set(),selInit=false,osel=new Set(),oInit=false,lastSt=null,show=null;
+  let s=null,emails=null,names={},rows=[],built=false,rec=new Set(),busy=new Set(),failed=new Set(),mm='',dir=[],dirOK=false,sel=new Set(),selInit=false,osel=new Set(),oInit=false,lastSt=null,show=null,alist=[],tal=null,dim=null,unTal=0;
   let cat=await getCat();
   const upd=()=>{if(!s||emails===null||!dirOK)return;if(!built)build();fill();autoRc()};
   const acc=()=>s.mode==='account',patch=o=>updateDoc(sRef(code),o);
@@ -234,11 +282,11 @@ async function adminSession(code){
   const nameOf=e=>dir.find(x=>x.email===e)?.name||names[e]||'';
   const parseLines=t=>t.split('\n').map(l=>l.match(/^\s*([^\s;,]+@[^\s;,]+)\s*[;,\t ]*\s*(.*)$/)).filter(Boolean).map(x=>({email:x[1].toLowerCase(),name:x[2].trim()}));
   function renderDir(){const d=$('#dir');if(!d)return;const f=($('#df')?.value||'').toLowerCase();
-    d.innerHTML=`<table><tr><th scope="col">Participa</th><th scope="col">Nombre</th><th scope="col">Correo</th><th scope="col"></th></tr>${dir.filter(x=>(x.name+' '+x.email).toLowerCase().includes(f)).map(x=>`<tr><td><input type="checkbox" class="ck" data-e="${esc(x.email)}" aria-label="Participa ${esc(x.name||x.email)}" ${sel.has(x.email)?'checked':''} style="width:22px;height:22px"></td><td>${esc(x.name)}</td><td>${esc(x.email)}</td><td><button type="button" class="danger sm" data-del="${esc(x.email)}">Quitar</button></td></tr>`).join('')}</table>`;
+    d.innerHTML=`<table><tr><th scope="col">Participa</th><th scope="col">Nombre</th><th scope="col">Correo</th><th scope="col">Con voto</th><th scope="col"></th></tr>${dir.filter(x=>(x.name+' '+x.email).toLowerCase().includes(f)).map(x=>`<tr><td><input type="checkbox" class="ck" data-e="${esc(x.email)}" aria-label="Participa ${esc(x.name||x.email)}" ${sel.has(x.email)?'checked':''} style="width:22px;height:22px"></td><td>${esc(x.name)}</td><td>${esc(x.email)}</td><td><input type="checkbox" data-v="${esc(x.email)}" aria-label="Con voto ${esc(x.name||x.email)}" ${x.vota!==false?'checked':''} style="width:22px;height:22px"></td><td><button type="button" class="danger sm" data-del="${esc(x.email)}">Quitar</button></td></tr>`).join('')}</table>`;
     $('#sc').textContent=`Marcados: ${[...sel].filter(e=>dir.some(x=>x.email===e)).length} de ${dir.length}`}
   function wireDir(){
     $('#df').oninput=renderDir;$('#sa').onclick=()=>{dir.forEach(x=>sel.add(x.email));renderDir()};$('#sn').onclick=()=>{sel.clear();renderDir()};
-    $('#dir').onchange=e=>{const c=e.target.closest('.ck');if(c){c.checked?sel.add(c.dataset.e):sel.delete(c.dataset.e);renderDir()}};
+    $('#dir').onchange=e=>{const v=e.target.closest('[data-v]');if(v){updateDoc(doc(db,'directory',v.dataset.v),{vota:v.checked});return}const c=e.target.closest('.ck');if(c){c.checked?sel.add(c.dataset.e):sel.delete(c.dataset.e);renderDir()}};
     $('#dir').onclick=async e=>{const b=e.target.closest('[data-del]');if(b&&confirm('¿Quitar a esta persona del listado general?')){sel.delete(b.dataset.del);await deleteDoc(doc(db,'directory',b.dataset.del))}};
     $('#ad').onclick=async()=>{const l=parseLines($('#na').value);if(!l.length)return;for(let i=0;i<l.length;i+=400){const w=writeBatch(db);l.slice(i,i+400).forEach(x=>w.set(doc(db,'directory',x.email),x));await w.commit()}l.forEach(x=>sel.add(x.email));$('#na').value='';renderDir()}}
   function renderOpts(){const o=$('#olist');if(!o)return;const dis=s.status!=='draft';
@@ -256,7 +304,7 @@ async function adminSession(code){
     const p={emails:acc()?[...sel]:[],names:{}},members=[];p.emails.forEach(e=>{const n=nameOf(e);if(n)p.names[e]=n});
     for(const e of p.emails)members.push({k:await sha(e),name:p.names[e]||e.split('@')[0],auto:!p.names[e]});
     members.sort((a,b)=>a.name.localeCompare(b.name));
-    await patch({question:$('#q').value.trim(),context:$('#x').value.trim(),expected:acc()?p.emails.length:Math.max(0,+$('#ex').value||0),durationMin:Math.max(0,+$('#du').value||0),siteUrl:base(),...(s.status==='draft'?{options:chosen,enabled:chosen.map(x=>x.id)}:{})});
+    await patch({question:$('#q').value.trim(),context:$('#x').value.trim(),expected:acc()?p.emails.length:Math.max(0,+$('#ex').value||0),durationMin:Math.max(0,+$('#du').value||0),siteUrl:base(),rectorEmail:($('#re').value||'').trim().toLowerCase(),acuerdo:$('#ac').value,attendanceId:$('#at').value||'',...(s.status==='draft'?{options:chosen,enabled:chosen.map(x=>x.id)}:{})});
     if(acc()){await setDoc(aRef(code),{emails:p.emails,names:p.names});await setDoc(rRef(code),{members})}
     return true}
   async function autoRc(){
@@ -276,16 +324,19 @@ async function adminSession(code){
       <div class="lk"><a class="btn" href="${tvlink}" target="_blank" rel="noopener">Pantalla TV</a><button type="button" class="alt" data-copy="${tvlink}">Copiar enlace</button></div>
       <div class="lk"><a class="btn" href="${vlink}" target="_blank" rel="noopener">${acc()?'Enlace para asambleístas':'Enlace de la tablet'}</a><button type="button" class="alt" data-copy="${vlink}">Copiar enlace</button></div>
       <p class="mut" style="margin:0">Código de la votación: <b class="codeb">${code}</b></p></div><div id="qr" role="img" aria-label="Código QR del enlace para votar"></div></div></div>
-     <div class="card" id="ctl"></div>`;
+     <div class="card" id="ctl"></div><div class="card" id="kpi"></div>`;
     const config=`<h1 id="h-config">Configuración de la votación</h1><div class="card"><label for="q">Pregunta o título</label><input id="q" value="${esc(s.question)}">
      <label for="x">Contexto (opcional)</label><textarea id="x" rows="3">${esc(s.context)}</textarea>
      ${acc()?'':`<label for="ex">Asambleístas esperados (opcional; muestra una barra de avance)</label><input id="ex" type="number" min="0" value="${s.expected||''}" style="max-width:220px">`}
      <label for="du">Tiempo para votar, en minutos (opcional)</label><input id="du" type="number" min="0" value="${s.durationMin||''}" style="max-width:220px">
+     <label for="ac">Tipo de acuerdo (para calcular la mayoría)</label><select id="ac" style="max-width:560px"><option value="simple">Mitad más uno de los concurrentes (Reglamento, Arts. 9 y 13)</option><option value="dos_tercios_asistentes">Dos tercios de los asistentes (Reglamento, Art. 14: reconsideración)</option><option value="dos_tercios_legal">Dos tercios del número legal de miembros (Estatuto, Art. 18)</option></select>
+     <label for="at">Registro de asistencia vinculado</label><select id="at" style="max-width:560px"></select>
+     <label for="re">Correo del Rector (para el voto dirimente)</label><input id="re" type="email" value="${esc(s.rectorEmail||'')}" style="max-width:420px">
      <fieldset class="fs" style="margin-top:16px"><legend>Opciones de voto que verán los asambleístas</legend><div id="olist"></div>
       <div class="row" style="margin-top:10px"><input id="nco2" maxlength="30" placeholder="Otra opción (por ejemplo: Aplazar)" aria-label="Nombre de la nueva opción" style="max-width:300px"><button type="button" class="alt" id="aoc">Agregar opción</button></div>
       <p class="mut" style="margin:6px 0 0">Las opciones se bloquean al abrir la votación.</p></fieldset>
      <div class="row" style="margin-top:16px"><button id="sv" type="button">Guardar cambios</button><span id="msg" class="mut" role="status" aria-live="polite"></span></div></div>`;
-    const asam=`<h1 id="h-asam">Asambleístas</h1><div class="card"><p class="mut" style="margin-top:0">Marca a quienes participarán en esta votación. Los marcados pueden votar y reciben la invitación.</p>
+    const asam=`<h1 id="h-asam">Asambleístas</h1><div class="card"><p class="mut" style="margin-top:0">Marca a quienes participarán en esta votación. Los marcados pueden votar y reciben la invitación. Desmarca «Con voto» a quienes solo tienen voz (representante de trabajadores, Secretario General, Asesor Legal).</p>
      <div class="row"><input id="df" placeholder="Buscar por nombre o correo" aria-label="Buscar asambleísta" style="max-width:280px"><button class="alt sm" id="sa" type="button">Marcar todos</button><button class="alt sm" id="sn" type="button">Desmarcar todos</button><span id="sc" class="mut" role="status"></span></div>
      <div id="dir" style="max-height:420px;overflow:auto;margin-top:10px"></div>
      <details style="margin-top:14px" ${dir.length?'':'open'}><summary style="cursor:pointer;font-weight:600">Agregar asambleístas al listado</summary><p class="mut" style="margin:8px 0 4px">Una línea por persona: correo y luego el nombre. Se guardan en el listado general y quedan marcados.</p><textarea id="na" rows="4" aria-label="Asambleístas nuevos" placeholder="juan.perez@uandina.edu.pe  Juan Pérez Quispe"></textarea><button class="alt" id="ad" type="button" style="margin-top:8px">Agregar al listado y marcar</button></details></div>`;
@@ -299,9 +350,9 @@ async function adminSession(code){
     $('#aoc').onclick=async()=>{const v=$('#nco2').value.trim();if(!v)return;const id=['x1','x2','x3','x4'].find(k=>!cat.custom.some(c=>c.id===k));
       if(!id){msg('Ya hay 4 opciones personalizadas. Elimina una en «Opciones de voto» del panel principal.');return}
       cat.custom.push({id,label:v});await setDoc(setRef,{defaults:cat.defaults,custom:cat.custom});osel.add(id);$('#nco2').value='';renderOpts()};
-    if(acc()){wireDir();renderDir()}renderOpts();lastSt=s.status;
+    if(acc()){wireDir();renderDir()}renderOpts();lastSt=s.status;$('#ac').value=s.acuerdo||'simple';renderAttSel();
   }
-  function fill(){
+  function fill0(){
     $('#pill').className='pill '+s.status;$('#pill').textContent={draft:'Borrador',open:isEnded(s)?'Tiempo cumplido':'Votación abierta',closed:'Votación cerrada'}[s.status];
     if(lastSt!==s.status){lastSt=s.status;renderOpts()}
     const names_ok=acc()&&s.resultMode!=='counts'&&isEnded(s);
@@ -333,6 +384,52 @@ async function adminSession(code){
       $('#reg').innerHTML=`<h2>${r.length} voto${r.length===1?'':'s'} registrado${r.length===1?'':'s'}</h2><p class="mut">Solo se guarda la fecha y hora (hora del servidor), nunca la opción elegida.</p>${r.length?`<table><tr><th scope="col">N.º</th><th scope="col">Fecha y hora</th></tr>${r.map((x,i)=>`<tr><td>${i+1}</td><td>${fmt(x.at)}</td></tr>`).join('')}</table>`:''}`;
     }
   }
+  const att=()=>alist.find(a=>a.id===s?.attendanceId)||null;
+  const renderAttSel=()=>{const a=$('#at');if(!a)return;a.innerHTML='<option value="">— Sin vincular —</option>'+alist.map(x=>`<option value="${x.id}">${esc(x.name)}</option>`).join('');a.value=s.attendanceId||''};
+  async function ensureMail(){if(!mailOK()){await connectMail();failed.clear();await patch({autoReceipts:true})}}
+  function repData(){const v=verdict(s,tal,att(),dir,dim),q=att()?quorum(att(),dir):null,r=[...rows].sort((a,b)=>ms(a)-ms(b));return{v,q,r,opts:optsOf(s),showChoice:acc()&&s.resultMode!=='counts'}}
+  function csvReport(){const{v,q,r,opts,showChoice}=repData(),L=[];const A=(...a)=>L.push(csvRow(...a));
+    A('REPORTE DE VOTACIÓN');A('Universidad Andina del Cusco · Sistema de elecciones');A('Código',code);A('Pregunta',s.question);A('Contexto',s.context);
+    A('Tipo',acc()?(s.resultMode==='counts'?'Voto con cuenta · secreto (solo conteo)':'Voto con cuenta · con listado'):'Voto secreto en tablet');A('Generado',new Date().toLocaleString('es-PE'));L.push('');
+    A('RESULTADOS');A('Opción','Votos');opts.forEach(o=>A(o.label,tal?.[o.id]??0));if(s.expected>0)A('Sin voto',Math.max(0,s.expected-s.total));A('Total de votos',s.total);L.push('');
+    A('QUÓRUM Y MAYORÍA');if(q){A('Presentes con voto',q.P);A('Número legal',q.L);A('Quórum requerido',q.Q);A('Quórum',q.ok?'Sí':'No')}else A('Asistencia','Sin registro de asistencia vinculado');
+    A('Tipo de acuerdo',v.label);A('Base de cálculo',`${v.C} ${v.base}`);A('Votos requeridos',v.need);A('Resultado',v.state);if(dim)A('Voto dirimente del Rector',lab(s,dim.choice));L.push('');
+    A('DETALLE DE VOTOS');if(acc()){A('Nombre','Correo','Fecha y hora',...(showChoice?['Voto']:[]));r.forEach(x=>A(UP(x.name),x.email,fmt(x.at),...(showChoice?[lab(s,x.choice)]:[])))}else{A('N.º','Fecha y hora');r.forEach((x,i)=>A(i+1,fmt(x.at)))}
+    dl(`reporte-${code}.csv`,L.join('\r\n'))}
+  function printReport(){const{v,q,r,opts,showChoice}=repData(),w=window.open('','_blank');if(!w){alert('Permite las ventanas emergentes para imprimir el reporte.');return}
+    const row=(a,b)=>`<tr><th>${esc(a)}</th><td>${esc(b)}</td></tr>`;
+    w.document.write(`<!doctype html><html lang="es"><meta charset="utf-8"><title>Reporte ${code}</title><style>body{font:14px Arial,sans-serif;margin:32px;color:#102440}h1{color:#1C4378;margin:0}h2{color:#1C4378;border-bottom:2px solid #44b8b7;padding-bottom:4px;margin-top:26px}table{border-collapse:collapse;width:100%;margin:8px 0}th,td{border:1px solid #bbb;padding:6px 8px;text-align:left}th{background:#eef3f9;width:34%}.hd{display:flex;gap:14px;align-items:center}.hd img{height:56px}.r{font-size:22px;font-weight:bold}</style>
+    <div class="hd"><img src="${IMG.condorA}" alt=""><div><h1>Reporte de votación</h1><div>Universidad Andina del Cusco · Sistema de elecciones</div></div></div>
+    <h2>Datos</h2><table>${row('Código',code)}${row('Pregunta',s.question)}${row('Contexto',s.context||'—')}${row('Tipo',acc()?(s.resultMode==='counts'?'Voto con cuenta · secreto (solo conteo)':'Voto con cuenta · con listado'):'Voto secreto en tablet')}${row('Generado',new Date().toLocaleString('es-PE'))}</table>
+    <h2>Resultados</h2><table>${opts.map(o=>row(o.label,tal?.[o.id]??0)).join('')}${s.expected>0?row('Sin voto',Math.max(0,s.expected-s.total)):''}${row('Total de votos',s.total)}</table>
+    <h2>Quórum y mayoría</h2><table>${q?row('Presentes con voto',`${q.P} de ${q.L} (quórum requerido: ${q.Q}) · ${q.ok?'Hay quórum':'No hay quórum'}`):row('Asistencia','Sin registro de asistencia vinculado')}${row('Tipo de acuerdo',v.label)}${row('Base de cálculo',`${v.C} ${v.base}`)}${row('Votos requeridos',v.need)}${dim?row('Voto dirimente del Rector',lab(s,dim.choice)):''}</table><p class="r">Resultado: ${v.state}</p>
+    <h2>Detalle de votos (${r.length})</h2><table><tr><th>${acc()?'Nombre':'N.º'}</th>${acc()?'<th>Correo</th>':''}<th>Fecha y hora</th>${showChoice?'<th>Voto</th>':''}</tr>${r.map((x,i)=>`<tr><td>${acc()?esc(UP(x.name)):i+1}</td>${acc()?`<td>${esc(x.email)}</td>`:''}<td>${fmt(x.at)}</td>${showChoice?`<td>${esc(lab(s,x.choice))}</td>`:''}</tr>`).join('')}</table></html>`);
+    w.document.close();w.focus();setTimeout(()=>w.print(),500)}
+  function fill2(){
+    const A=att(),q=A?quorum(A,dir):null,ended=isEnded(s)&&s.status!=='draft';
+    if(ended&&!unTal){unTal=1;unsubs.push(onSnapshot(tRef(code),d=>{tal=d.data();upd()}))}
+    let h='<h2>Quórum y mayoría</h2>';
+    h+=q?`<p style="margin:0 0 8px">Asistencia: <b>${q.P}</b> presentes con voto de <b>${q.L}</b> (número legal). Quórum requerido: <b>${q.Q}</b> → <b class="${q.ok?'okt':'bad'}">${q.ok?'HAY QUÓRUM':'NO HAY QUÓRUM'}</b></p>`:'<p class="mut" style="margin:0 0 8px">Vincula un registro de asistencia en «Configuración» para calcular el quórum y la mayoría sobre los presentes.</p>';
+    let v=null;
+    if(ended&&tal){v=verdict(s,tal,A,dir,dim);
+      h+=`<p style="margin:0 0 4px">Tipo de acuerdo: ${esc(v.label)}.</p><p style="margin:0">Base: <b>${v.C}</b> ${v.base} → votos requeridos: <b>${v.need}</b> · a favor: <b>${v.fin}</b> · en contra: <b>${v.fno}</b></p><p class="big2 ${v.state==='APROBADO'?'okt':v.state==='EMPATE'?'warn':'bad'}" role="status">${v.state}</p>
+      <div class="row"><button id="pv" type="button" class="alt">Mostrar veredicto en la TV</button>${s.showVerdict?'<button id="hv" type="button" class="alt">Ocultar veredicto de la TV</button>':''}</div>`;
+      if(v.tie&&!dim)h+=`<div class="alertb" role="alert"><b>Empate entre «${esc(lab(s,'si'))}» y «${esc(lab(s,'no'))}»: ${v.si} a ${v.no}.</b><p style="margin:8px 0">Procedimiento del Reglamento (Art. 13): nueva votación; si continúa la paridad, cuarto intermedio; el Rector emite su voto dirimente. Con el voto dirimente a favor, «${esc(lab(s,'si'))}» llegaría a ${v.si+1} (requeridos: ${v.need}): <b>${v.si+1>=v.need?'alcanzaría la mayoría':'NO alcanzaría la mayoría'}</b>.</p>
+        <div class="row"><button id="dr" type="button">${s.dirimenteOpen?'Reenviar correo al Rector':'Pedir voto dirimente al Rector'}</button><span id="dmm" class="mut" role="status" aria-live="polite">${s.dirimenteOpen?'Correo enviado. Esperando el voto del Rector.':''}</span></div></div>`;
+      if(dim)h+=`<p><b>Voto dirimente del Rector:</b> ${esc(lab(s,dim.choice))} (${fmt(dim.at)}). Si ya mostraste el veredicto, vuelve a pulsar «Mostrar veredicto en la TV» para actualizarlo.</p>`}
+    else if(ended)h+='<p class="mut">Cargando conteo…</p>';
+    $('#kpi').innerHTML=h;
+    if($('#pv'))$('#pv').onclick=async()=>{await setDoc(doc(db,'sessions',code,'pub','verdict'),{state:v.state,need:v.need,fin:v.fin,fno:v.fno,C:v.C,at:serverTimestamp()});await patch({showVerdict:true})};
+    if($('#hv'))$('#hv').onclick=()=>patch({showVerdict:false});
+    if($('#dr'))$('#dr').onclick=async()=>{const re=(s.rectorEmail||'').trim(),m=t=>{const e=$('#dmm');if(e)e.textContent=t};
+      if(!re){alert('Primero escribe el correo del Rector en «Configuración» y guarda.');show('config');return}
+      try{m('Enviando…');await ensureMail();await patch({dirimenteOpen:true});await sendMail(re,'Voto dirimente: '+s.question,dirimenteHtml(s,`${base()}#/d/${code}`,code,v));m('Correo enviado al Rector. Esperando su voto.')}catch(e){m('Error: '+(e.code||e.message))}};
+    if(s.status!=='draft'){$('#reg').insertAdjacentHTML('afterbegin','<div class="row" style="margin-bottom:12px"><button id="rcsv" type="button" class="alt">Descargar reporte (Excel)</button><button id="rprint" type="button" class="alt">Imprimir o guardar PDF</button></div>');
+      $('#rcsv').onclick=csvReport;$('#rprint').onclick=printReport}
+  }
+  function fill(){fill0();fill2()}
+  unsubs.push(onSnapshot(collection(db,'asistencias'),q=>{alist=q.docs.map(d=>({id:d.id,...d.data()}));if(built)renderAttSel();upd()}));
+  unsubs.push(onSnapshot(doc(db,'sessions',code,'pub','dirimente'),d=>{dim=d.data()||null;upd()}));
   unsubs.push(onSnapshot(sRef(code),d=>{if(!d.exists()){shell('<p class="err">Sesión no encontrada.</p>');return}const first=!s;s=d.data();
     if(first){unsubs.push(onSnapshot(collection(db,'sessions',code,s.mode==='account'?'votes':'log'),q=>{rows=q.docs.map(x=>({id:x.id,...x.data()}));upd()}));
       if(s.mode==='account')unsubs.push(onSnapshot(collection(db,'sessions',code,'receipts'),q=>{rec=new Set(q.docs.map(x=>x.id));upd()}))}
@@ -350,7 +447,7 @@ function fitHeads(){const hs=[...document.querySelectorAll('.stat h2')];if(!hs.l
   hs.forEach(h=>{let f=m;while(h.scrollWidth>h.clientWidth+1&&f>12){f-=2;h.style.fontSize=f+'px'}m=Math.min(m,f)});hs.forEach(h=>h.style.fontSize=m+'px')}
 function fitAll(){fit();fitLists();fitHeads()}
 function tv(code){
-  let s=null,t=null,members=[],board=[],unT=0,unR=0,lastE=null,res=null,unS=0;
+  let s=null,t=null,members=[],board=[],unT=0,unR=0,lastE=null,res=null,unS=0,ver=null,dimd=null,unV=0,unD=0;
   const subT=()=>{if(unT)return;unT=1;unsubs.push(onSnapshot(tRef(code),d=>{t=d.data();draw()},()=>{unT=0;timers.push(setTimeout(()=>{if(s&&(s.revealed||isEnded(s)))subT()},2000))}))};
   const draw=()=>{
     if(!s){shell('<p>Conectando…</p>','tv');return}
@@ -372,8 +469,11 @@ function tv(code){
       const bm=new Map(board.map(b=>[b.key,b]));
       body=`<div class="roster" id="ro">${members.map(m=>{const b=bm.get(m.k);return `<div class="m${b?' v':''}"><span class="av">${b?.photo?`<img src="${esc(b.photo)}" referrerpolicy="no-referrer" alt="">`:esc(UP(m.name).charAt(0))}</span><span class="nm">${esc(UP(b?.name||m.name))}</span>${b?'<i class="ck">✓</i>':''}</div>`}).join('')}</div>`;
     }else body=`<div class="big"><b>${s.total}</b><span>${s.total===1?'voto':'votos'}${ended?' · votación cerrada, esperando resultados':''}</span></div>`;
+    let banner='';
+    if(showRes){if(dimd)banner+=`<div class="verd dim">VOTO DIRIMENTE DEL RECTOR: ${esc(lab(s,dimd.choice).toUpperCase())}</div>`;else if(s.dirimenteOpen)banner+='<div class="verd tie">EMPATE · A LA ESPERA DEL VOTO DIRIMENTE DEL RECTOR</div>';
+      if(s.showVerdict&&ver&&ver.state!=='EMPATE')banner+=`<div class="verd ${ver.state==='APROBADO'?'ok':'no'}">${ver.state} · Mayoría requerida: ${ver.need} · A favor: ${ver.fin}</div>`}
     const clock=s.status==='open'&&endAt(s)&&!ended?`<div class="clock" id="tm">⏱ ${left(s)}</div>`:'';
-    shell(`<div class="row2"><div><div class="q">${esc(s.question)||'Votación'}</div><div class="ctx">${esc(s.context)}</div></div>${clock}</div>${bar}${body}`,'tv');requestAnimationFrame(fitAll);
+    shell(`<div class="row2"><div><div class="q">${esc(s.question)||'Votación'}</div><div class="ctx">${esc(s.context)}</div></div>${clock}</div>${bar}${banner}${body}`,'tv');requestAnimationFrame(fitAll);
   };
   timers.push(setInterval(()=>{if(!s)return;const e=isEnded(s);if(e!==lastE)draw();else if($('#tm'))$('#tm').textContent='⏱ '+left(s)},1000));
   unsubs.push(onSnapshot(sRef(code),snap=>{
@@ -382,6 +482,8 @@ function tv(code){
       unsubs.push(onSnapshot(rRef(code),d=>{members=d.data()?.members||[];draw()}));
       unsubs.push(onSnapshot(collection(db,'sessions',code,'board'),q=>{board=q.docs.map(d=>d.data());draw()}))}
     if(s&&s.resultView==='names'&&!unS){unS=1;unsubs.push(onSnapshot(doc(db,'sessions',code,'pub','results'),d=>{res=d.data()||null;draw()}))}
+    if(s&&s.showVerdict&&!unV){unV=1;unsubs.push(onSnapshot(doc(db,'sessions',code,'pub','verdict'),d=>{ver=d.data()||null;draw()}))}
+    if(s&&s.dirimenteOpen&&!unD){unD=1;unsubs.push(onSnapshot(doc(db,'sessions',code,'pub','dirimente'),d=>{dimd=d.data()||null;draw()}))}
     if(s&&s.revealed)subT();draw();
   }));
 }
@@ -437,6 +539,27 @@ async function voteAccount(code){
   };
   unsubs.push(onSnapshot(sRef(code),d=>{S=d.exists()?d.data():null;if(!S)shell('<p class="err">Código no válido.</p>');else render()}));
   timers.push(setInterval(render,1000));
+}
+
+/* ---------- VOTO DIRIMENTE (Rector) ---------- */
+async function voteDirimente(code){
+  if(!authReady){shell('<p class="mut">Cargando…</p>');return}
+  if(!user){shell(`<h1>Voto dirimente</h1><p>Inicia sesión con tu cuenta institucional.</p><button onclick="login()">Entrar con Google</button>`);return}
+  const em=user.email.toLowerCase(),dRef=doc(db,'sessions',code,'pub','dirimente');let S=null,D;
+  const render=()=>{
+    if(!S||D===undefined)return;
+    if(D){shell(`<div class="thanks center"><h1>Su voto dirimente fue registrado</h1><p class="mut">Votó: <b>${esc(lab(S,D.choice))}</b>. Gracias.</p></div>`);return}
+    if(em!==(S.rectorEmail||'').toLowerCase()){shell(`<h1>Cuenta no autorizada</h1><p>La cuenta ${esc(em)} no está habilitada para el voto dirimente.</p><button class="alt" onclick="logout()">Cambiar de cuenta</button>`);return}
+    if(!S.dirimenteOpen){shell('<h1>El voto dirimente aún no está habilitado</h1>');return}
+    shell(`<div class="hello">Voto dirimente del Rector</div><div class="q">${esc(S.question)}</div><div class="ctx">${esc(S.context)}</div><p class="mut">La votación terminó en empate entre «${esc(lab(S,'si'))}» y «${esc(lab(S,'no'))}». Su voto decidirá el resultado.</p>
+    <div class="vote">${['si','no'].map(id=>`<button class="b-${id}" data-k="${id}">${esc(lab(S,id))}</button>`).join('')}</div>`);
+    root.querySelectorAll('[data-k]').forEach(b=>b.onclick=async()=>{
+      if(!confirm(`¿Confirma su voto dirimente: ${lab(S,b.dataset.k)}? No podrá cambiarlo.`))return;root.querySelectorAll('button').forEach(x=>x.disabled=true);
+      try{await setDoc(dRef,{choice:b.dataset.k,at:serverTimestamp(),email:em})}
+      catch(e){shell(`<h1>No se pudo registrar</h1><p class="err">${e.code==='permission-denied'?'No hay un empate vigente, la votación no ha terminado o ya emitió su voto.':esc(e.message)}</p>`)}});
+  };
+  unsubs.push(onSnapshot(sRef(code),d=>{S=d.exists()?d.data():null;if(!S)shell('<p class="err">Código no válido.</p>');else render()}));
+  unsubs.push(onSnapshot(dRef,d=>{D=d.exists()?d.data():null;render()}));
 }
 </script>
 </body>
