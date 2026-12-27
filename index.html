@@ -399,7 +399,7 @@ async function adminSession(code){
   function csvReport(){const{v,q,r,opts,showChoice}=repData(),L=[];const A=(...a)=>L.push(csvRow(...a));
     A('REPORTE DE VOTACIÓN');A('Universidad Andina del Cusco · Sistema de elecciones');A('Código',code);A('Pregunta',s.question);A('Contexto',s.context);
     A('Tipo',acc()?(s.resultMode==='counts'?'Voto con cuenta · secreto (solo conteo)':'Voto con cuenta · con listado'):'Voto secreto en tablet');A('Generado',new Date().toLocaleString('es-PE'));L.push('');
-    A('RESULTADOS');A('Opción','Votos');opts.forEach(o=>A(o.label,tal?.[o.id]??0));A('Total de votos',s.total);L.push('');
+    A('RESULTADOS');A('Opción','Votos');opts.forEach(o=>A(o.label,(tal?.[o.id]??0)+(dim&&dim.choice===o.id?1:0)));A('Total de votos',s.total+(dim?1:0));if(dim)A('Nota','Incluye el voto dirimente del Rector');L.push('');
     A('QUÓRUM Y MAYORÍA');if(q){A('Presentes con voto',q.P);A('Número legal',q.L);A('Quórum requerido',q.Q);A('Quórum',q.ok?'Sí':'No')}else A('Asistencia','Sin registro de asistencia vinculado');
     A('Tipo de acuerdo',v.label);A('Base de cálculo',`${v.C} ${v.base}`);A('Votos requeridos',v.need);A('Resultado',v.state);if(dim)A('Voto dirimente del Rector',lab(s,dim.choice));L.push('');
     A('DETALLE DE VOTOS');if(acc()){A('Nombre','Correo','Fecha y hora',...(showChoice?['Voto']:[]));r.forEach(x=>A(UP(x.name),x.email,fmt(x.at),...(showChoice?[lab(s,x.choice)]:[])))}else{A('N.º','Fecha y hora');r.forEach((x,i)=>A(i+1,fmt(x.at)))}
@@ -409,7 +409,7 @@ async function adminSession(code){
     w.document.write(`<!doctype html><html lang="es"><meta charset="utf-8"><title>Reporte ${code}</title><style>body{font:14px Arial,sans-serif;margin:32px;color:#102440}h1{color:#1C4378;margin:0}h2{color:#1C4378;border-bottom:2px solid #44b8b7;padding-bottom:4px;margin-top:26px}table{border-collapse:collapse;width:100%;margin:8px 0}th,td{border:1px solid #bbb;padding:6px 8px;text-align:left}th{background:#eef3f9;width:34%}.hd{display:flex;gap:14px;align-items:center}.hd img{height:56px}.r{font-size:22px;font-weight:bold}</style>
     <div class="hd"><img src="${IMG.condorA}" alt=""><div><h1>Reporte de votación</h1><div>Universidad Andina del Cusco · Sistema de elecciones</div></div></div>
     <h2>Datos</h2><table>${row('Código',code)}${row('Pregunta',s.question)}${row('Contexto',s.context||'—')}${row('Tipo',acc()?(s.resultMode==='counts'?'Voto con cuenta · secreto (solo conteo)':'Voto con cuenta · con listado'):'Voto secreto en tablet')}${row('Generado',new Date().toLocaleString('es-PE'))}</table>
-    <h2>Resultados</h2><table>${opts.map(o=>row(o.label,tal?.[o.id]??0)).join('')}${row('Total de votos',s.total)}</table>
+    <h2>Resultados</h2><table>${opts.map(o=>row(o.label,(tal?.[o.id]??0)+(dim&&dim.choice===o.id?1:0))).join('')}${row('Total de votos',s.total+(dim?1:0))}</table>${dim?'<p>Incluye el voto dirimente del Rector.</p>':''}
     <h2>Quórum y mayoría</h2><table>${q?row('Presentes con voto',`${q.P} de ${q.L} (quórum requerido: ${q.Q}) · ${q.ok?'Hay quórum':'No hay quórum'}`):row('Asistencia','Sin registro de asistencia vinculado')}${row('Tipo de acuerdo',v.label)}${row('Base de cálculo',`${v.C} ${v.base}`)}${row('Votos requeridos',v.need)}${dim?row('Voto dirimente del Rector',lab(s,dim.choice)):''}</table><p class="r">Resultado: ${v.state}</p>
     <h2>Detalle de votos (${r.length})</h2><table><tr><th>${acc()?'Nombre':'N.º'}</th>${acc()?'<th>Correo</th>':''}<th>Fecha y hora</th>${showChoice?'<th>Voto</th>':''}</tr>${r.map((x,i)=>`<tr><td>${acc()?esc(UP(x.name)):i+1}</td>${acc()?`<td>${esc(x.email)}</td>`:''}<td>${fmt(x.at)}</td>${showChoice?`<td>${esc(lab(s,x.choice))}</td>`:''}</tr>`).join('')}</table></html>`);
     w.document.close();w.focus();setTimeout(()=>w.print(),500)}
@@ -467,10 +467,10 @@ function tv(code){
     let body;
     if(showRes){
       if(acc&&s.resultMode!=='counts'&&s.resultView==='names'&&res?.lists){
-        const cl=opts.map(o=>[o.id,o.label,res.lists[o.id]||[]]);
+        const cl=opts.map(o=>{const a=[...(res.lists[o.id]||[])];if(dimd&&dimd.choice===o.id)a.push(UP(dimd.name||dimd.email)+' (Dirimente)');a.sort((x,y)=>x.localeCompare(y));return[o.id,o.label,a]});
         body=`<div class="stats lst">${cl.map(([k,l,a])=>`<div class="stat" style="border-color:${colr(k)}"><h2>${esc(l)}</h2><b>${a.length}</b><ul>${a.map(n=>`<li>${esc(n)}</li>`).join('')}</ul></div>`).join('')}</div>`;
       }else{
-        const st=opts.map(o=>[o.id,o.label,t?.[o.id]]);
+        const st=opts.map(o=>[o.id,o.label,(t?.[o.id]||0)+(dimd&&dimd.choice===o.id?1:0)]);
         body=`<div class="stats">${st.map(([k,l,n])=>`<div class="stat" style="border-color:${colr(k)}"><h2>${esc(l)}</h2><b>${n??0}</b></div>`).join('')}</div>`;
       }
     }else if(acc){
@@ -478,7 +478,7 @@ function tv(code){
       body=`<div class="roster" id="ro">${members.map(m=>{const b=bm.get(m.k);return `<div class="m${b?' v':''}"><span class="av">${b?.photo?`<img src="${esc(b.photo)}" referrerpolicy="no-referrer" alt="">`:esc(UP(m.name).charAt(0))}</span><span class="nm">${esc(UP(b?.name||m.name))}</span>${b?'<i class="ck">✓</i>':''}</div>`}).join('')}</div>`;
     }else body=`<div class="big"><b>${s.total}</b><span>${s.total===1?'voto':'votos'}${ended?' · votación cerrada, esperando resultados':''}</span></div>`;
     let banner='';
-    if(showRes){if(dimd)banner+=`<div class="verd dim">VOTO DIRIMENTE DEL RECTOR: ${esc(lab(s,dimd.choice).toUpperCase())}</div>`;else if(s.dirimenteOpen)banner+='<div class="verd tie">EMPATE · A LA ESPERA DEL VOTO DIRIMENTE DEL RECTOR</div>';
+    if(showRes){if(s.dirimenteOpen&&!dimd)banner+='<div class="verd tie">EMPATE · A LA ESPERA DEL VOTO DIRIMENTE DEL RECTOR</div>';
       if(s.showVerdict&&ver&&ver.state!=='EMPATE')banner+=`<div class="verd ${ver.state==='APROBADO'?'ok':'no'}">${ver.state} · Mayoría requerida: ${ver.need} · A favor: ${ver.fin}</div>`}
     const clock=s.status==='open'&&endAt(s)&&!ended?`<div class="clock" id="tm">⏱ ${left(s)}</div>`:'';
     shell(`<div class="row2"><div><div class="q">${esc(s.question)||'Votación'}</div><div class="ctx">${esc(s.context)}</div></div>${clock}</div>${bar}${banner}${body}`,'tv');requestAnimationFrame(fitAll);
@@ -553,7 +553,7 @@ async function voteAccount(code){
 async function voteDirimente(code){
   if(!authReady){shell('<p class="mut">Cargando…</p>');return}
   if(!user){shell(`<h1>Voto dirimente</h1><p>Inicia sesión con tu cuenta institucional.</p><button onclick="login()">Entrar con Google</button>`);return}
-  const em=user.email.toLowerCase(),dRef=doc(db,'sessions',code,'pub','dirimente');let S=null,D;
+  const em=user.email.toLowerCase(),dRef=doc(db,'sessions',code,'pub','dirimente'),key=await sha(em),ro=(await getDoc(rRef(code)).catch(()=>null))?.data(),mem=ro?.members?.find(m=>m.k===key),nm=(mem&&!mem.auto?mem.name:null)||user.displayName||em;let S=null,D;
   const render=()=>{
     if(!S||D===undefined)return;
     if(D){shell(`<div class="thanks center"><h1>Su voto dirimente fue registrado</h1><p class="mut">Votó: <b>${esc(lab(S,D.choice))}</b>. Gracias. Ya puedes cerrar esta ventana.</p></div>`);return}
@@ -563,7 +563,7 @@ async function voteDirimente(code){
     <div class="vote">${['si','no'].map(id=>`<button class="b-${id}" data-k="${id}">${esc(lab(S,id))}</button>`).join('')}</div>`);
     root.querySelectorAll('[data-k]').forEach(b=>b.onclick=async()=>{
       if(!confirm(`¿Confirma su voto dirimente: ${lab(S,b.dataset.k)}? No podrá cambiarlo.`))return;root.querySelectorAll('button').forEach(x=>x.disabled=true);
-      try{await setDoc(dRef,{choice:b.dataset.k,at:serverTimestamp(),email:em})}
+      try{await setDoc(dRef,{choice:b.dataset.k,at:serverTimestamp(),email:em,name:nm})}
       catch(e){shell(`<h1>No se pudo registrar</h1><p class="err">${e.code==='permission-denied'?'No hay un empate vigente, la votación no ha terminado o ya emitió su voto.':esc(e.message)}</p>`)}});
   };
   unsubs.push(onSnapshot(sRef(code),d=>{S=d.exists()?d.data():null;if(!S)shell('<p class="err">Código no válido.</p>');else render()}));
