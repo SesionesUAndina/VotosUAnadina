@@ -299,7 +299,7 @@ async function adminSession(code){
   const nameOf=e=>dir.find(x=>x.email===e)?.name||names[e]||'';
   const parseLines=t=>t.split('\n').map(l=>l.match(/^\s*([^\s;,]+@[^\s;,]+)\s*[;,\t ]*\s*(.*)$/)).filter(Boolean).map(x=>({email:x[1].toLowerCase(),name:x[2].trim()}));
   function renderDir(){const d=$('#dir');if(!d)return;const f=($('#df')?.value||'').toLowerCase();
-    d.innerHTML=`<table><tr><th scope="col">Participa</th><th scope="col">Nombre</th><th scope="col">Correo</th><th scope="col">Con voto</th><th scope="col"></th></tr>${dir.filter(x=>(x.name+' '+x.email).toLowerCase().includes(f)).map(x=>`<tr><td><input type="checkbox" class="ck" data-e="${esc(x.email)}" aria-label="Participa ${esc(x.name||x.email)}" ${sel.has(x.email)?'checked':''} style="width:22px;height:22px"></td><td>${esc(x.name)}</td><td>${esc(x.email)}</td><td><input type="checkbox" data-v="${esc(x.email)}" aria-label="Con voto ${esc(x.name||x.email)}" ${x.vota!==false?'checked':''} style="width:22px;height:22px"></td><td><button type="button" class="danger sm" data-del="${esc(x.email)}">Quitar</button></td></tr>`).join('')}</table>`;
+    d.innerHTML=`<table><tr><th scope="col">Participa</th><th scope="col">Nombre</th><th scope="col">Cargo</th><th scope="col">Correo</th><th scope="col">Con voto</th><th scope="col"></th></tr>${dir.filter(x=>(x.name+' '+x.email+' '+cargoTxt(x)).toLowerCase().includes(f)).map(x=>`<tr><td><input type="checkbox" class="ck" data-e="${esc(x.email)}" aria-label="Participa ${esc(x.name||x.email)}" ${sel.has(x.email)?'checked':''} style="width:22px;height:22px"></td><td>${esc(x.name)}</td><td>${esc(cargoTxt(x))}</td><td>${esc(x.email)}</td><td><input type="checkbox" data-v="${esc(x.email)}" aria-label="Con voto ${esc(x.name||x.email)}" ${x.vota!==false?'checked':''} style="width:22px;height:22px"></td><td><button type="button" class="danger sm" data-del="${esc(x.email)}">Quitar</button></td></tr>`).join('')}</table>`;
     $('#sc').textContent=`Marcados: ${[...sel].filter(e=>dir.some(x=>x.email===e)).length} de ${dir.length}`}
   function wireDir(){
     $('#df').oninput=renderDir;$('#sa').onclick=()=>{dir.forEach(x=>sel.add(x.email));renderDir()};$('#sn').onclick=()=>{sel.clear();renderDir()};$('#sp').onclick=()=>{const A=att();if(!A){alert('Vincula primero un registro de asistencia en «Configuración» y guarda.');return}sel=new Set(dir.filter(m=>m.vota!==false&&A.present?.[m.email]).map(m=>m.email));renderDir()};
@@ -319,8 +319,8 @@ async function adminSession(code){
     const chosen=catAll(cat).filter(x=>osel.has(x.id));
     if(!chosen.length){msg('Elige al menos una opción de voto.');return false}
     const p={emails:acc()?[...sel]:[],names:{}},members=[];p.emails.forEach(e=>{const n=nameOf(e);if(n)p.names[e]=n});
+    const ord=new Map(dir.map((x,i)=>[x.email,i]));p.emails.sort((a,b)=>(ord.get(a)??9999)-(ord.get(b)??9999));
     for(const e of p.emails)members.push({k:await sha(e),name:p.names[e]||e.split('@')[0],auto:!p.names[e]});
-    members.sort((a,b)=>a.name.localeCompare(b.name));
     await patch({question:$('#q').value.trim(),context:$('#x').value.trim(),expected:acc()?p.emails.length:Math.max(0,+$('#ex').value||0),durationMin:Math.max(0,+$('#du').value||0),siteUrl:base(),rectorEmail:($('#re').value||'').trim().toLowerCase(),acuerdo:$('#ac').value,attendanceId:$('#at').value||'',...(s.status==='draft'?{options:chosen,enabled:chosen.map(x=>x.id)}:{})});
     if(acc()){await setDoc(aRef(code),{emails:p.emails,names:p.names});await setDoc(rRef(code),{members})}
     return true}
@@ -452,7 +452,7 @@ async function adminSession(code){
       if(s.mode==='account')unsubs.push(onSnapshot(collection(db,'sessions',code,'receipts'),q=>{rec=new Set(q.docs.map(x=>x.id));upd()}))}
     upd()}));
   timers.push(setInterval(()=>{if(built&&s&&emails!==null)fill()},60000));
-  unsubs.push(onSnapshot(collection(db,'directory'),q=>{dir=q.docs.map(d=>d.data()).sort((a,b)=>(a.name||a.email).localeCompare(b.name||b.email));dirOK=true;if(built&&acc())renderDir();upd()}));
+  unsubs.push(onSnapshot(collection(db,'directory'),q=>{dir=q.docs.map(d=>d.data()).sort(hier);dirOK=true;if(built&&acc())renderDir();upd()}));
   unsubs.push(onSnapshot(aRef(code),d=>{emails=d.data()?.emails||[];names=d.data()?.names||{};upd()}));
 }
 
